@@ -1,0 +1,36 @@
+# deps / build
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# env — chỉ commit .env.example
+.env
+.env.*
+!.env.example
+
+# runtime data
+uploads/
+tmp/
+*.log
+
+# test output
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+.playwright-mcp/
+
+# Claude Code — file cá nhân (có token)
+.claude/settings.local.json
+.claude/**/*.local.*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

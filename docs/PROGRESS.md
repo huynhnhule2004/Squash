@@ -91,6 +91,53 @@ Trạng thái: ⬜ chưa làm · 🟡 đang làm · ✅ xong
 | 2026-11-08 | GĐ6 (QA thăm dò) | QA trên trình duyệt (vi/en, sáng/tối, 1366×768, 3 user) các phần E2E chưa phủ: cài đặt dự án, phân quyền, danh sách, chi tiết, import, Ctrl+K. Sửa 10 bug: Ctrl+Enter 2 lần tạo 2 bug / 2 comment; Member vào trang cài đặt chỉ Owner nhận 404 giả mã 200 → route group `settings/(owner)` kiểm quyền ngoài Suspense (như D40); đoạn trích Ctrl+K lộ ID user/file → dựng qua registry; hydration lỗi ở link mời; lịch sử trường ảnh "(trống) → (trống)" → số file; ngày trong lịch sử theo locale (D26); nhãn bộ lọc DATE; option trùng tên bị nuốt im lặng; ô tên trạng thái để trống không khôi phục; số nhiều tiếng Anh; thanh cuộn thừa ở tab cài đặt. Form tạo dự án: bỏ `form.watch`/ref đọc khi render (React Compiler), Select dự án nguồn controlled + xoá lỗi khi chọn | typecheck, eslint 0 cảnh báo, i18n 420 key, Vitest 97/97, Playwright 7/7 (chạy 3 lần), kiểm lại từng bug trên trình duyệt; tạo dự án từ dự án khác chép đủ trường (bỏ trường đã lưu trữ) + trạng thái, không chép bug | Chưa quyết: gỡ thành viên chỉ bỏ người xử lý, trường USER tuỳ biến vẫn giữ ID (D11 chưa nói). Chưa thử: kéo thả file thật, đổi độ rộng cột, mobile, giới hạn xlsx D36 trên UI |
 | 2026-12-11 | Sau GĐ6 (D47) | Tích hợp GitHub Issues theo dự án (người dùng duyệt mở rộng phạm vi): migration `github_integration` (Project.githubRepo/githubTokenEnc/githubTokenLast4, Issue.githubIssueNumber/githubIssueUrl); token Fine-grained PAT mã hoá AES-256-GCM bằng `GITHUB_TOKEN_KEY`, không trả về client; tab Cài đặt → GitHub (chỉ Owner, gọi thử GitHub trước khi lưu, gỡ kết nối); ô "Tạo issue GitHub" ở form log bug (mặc định tick), nút tạo issue + link ở chi tiết bug; đồng bộ một chiều trạng thái DONE ↔ close/reopen (cả đổi hàng loạt), lỗi GitHub không chặn lưu bug / đổi trạng thái (Activity GITHUB_SYNC_FAILED) | typecheck/lint xanh; i18n 477 key; Vitest 118/118 (+6 unit: mã hoá, chuẩn hoá repo, nội dung issue; +10 integration với GitHub giả lập: nối/sai token/thiếu khoá, Member 403, người ngoài 404, tạo issue + ALREADY_LINKED, close/reopen/bulk, lỗi đồng bộ vẫn đổi trạng thái). Cũng kiểm Google OAuth: nút hiện, chuyển đúng accounts.google.com, đăng nhập xong tạo user + Account google | (1) **Chưa kiểm GitHub trên trình duyệt với repo/token thật.** (2) Google: sau đăng nhập phiên bị mất (chưa rõ do đóng cửa sổ hay lỗi) — chưa kiểm gộp tài khoản / invite tự join |
 
+## Kế hoạch tiếp theo (backlog — người dùng ghi 2026-12-11)
+
+Các tính năng ngoài phạm vi MVP người dùng gom lại để lên plan. **Người dùng duyệt 2026-12-11: làm B1, B4, B5, B2 tối nay (B3 chờ token GitHub — sáng 12/12)**, mỗi mục test pass hết mới sang mục sau. Trước khi code mỗi mục: hỏi các câu "Cần chốt", ghi quyết định mới vào DECISIONS.md (skill `spec-update`), rồi làm theo skill `feature`. Thứ tự đề xuất: B1 → B4 → B5 → B2 → B3 (B3 phải chờ deploy).
+
+**Yêu cầu chung của người dùng (2026-12-11): mỗi lần làm xong phải là ứng dụng hoàn chỉnh, chạy được ngay** — không để tính năng dở dang. Một mục chỉ coi là xong khi:
+1. `npm run typecheck && npm run lint && npm run i18n:check && npm test` xanh, `npm run build` thành công.
+2. Chạy app thật (`npm run dev` hoặc bản build) và **dùng trọn luồng trên trình duyệt** (vi + en, sáng + tối) — có chụp màn hình làm bằng chứng.
+3. Migration áp được trên DB sạch (`npx prisma migrate deploy`), biến môi trường mới có trong `.env.example` + `deploy/.env.prod.example` + README.
+4. Không làm hỏng luồng cũ: Playwright E2E luồng chính vẫn xanh.
+Nếu một mục làm không trọn trong phiên → không merge nửa vời: hoặc hoàn thành, hoặc để lại nhánh riêng và ghi rõ còn thiếu gì.
+
+### B1. Cảnh báo bug trùng khi log
+- **Vì sao:** SPEC §1 nêu "Bug ID trùng"; rẻ vì dùng lại tìm kiếm trigram + `searchText` sẵn có (`services/search.ts`).
+- **Phạm vi dự kiến:** khi gõ tiêu đề ở form log bug (trang + modal), debounce ~400ms, gọi API tìm bug **cùng dự án** có tiêu đề gần giống (pg_trgm `similarity` trên tiêu đề đã `normalizeVi`, ngưỡng ~0.3, tối đa 5, bỏ bug đã xoá). Hiện khung "Có thể trùng với: OVF-12 · Tràn chữ… (Đang mở)" bấm mở tab mới. Chỉ cảnh báo, **không chặn** lưu.
+- **Xong khi:** gõ "tran chu nut dang ky" ra OVF có "Tràn chữ ở nút Đăng ký"; tiêu đề khác hẳn không ra gì; người ngoài dự án gọi API → 404; nhanh < 300ms với dự án PERF 10.000 bug; vi/en, dark mode.
+- **Cần chốt:** có tìm cả bug đã đóng (DONE) không — đề xuất có, ghi rõ trạng thái; ngưỡng giống nhau.
+
+### B2. Import Word (ovstem C1–C3)
+- **Chỉ làm nếu:** file ovstem vẫn còn dùng, hoặc cần chuyển dữ liệu cũ sang Squash.
+- **Phạm vi dự kiến:** đọc .docx dạng "- Field: value" (mỗi bug một khối), tách ảnh nhúng → Attachment. Đưa vào **wizard import sẵn có** (bước map cột / map giá trị / preview / commit) thay vì làm luồng mới — mỗi "Field" coi như một cột. Cần thư viện đọc docx (tra context7 trước khi chọn, vd mammoth hoặc giải nén XML trực tiếp) + giới hạn kích thước như D36 (file thật nặng 22–40MB).
+- **Xong khi:** import file ovstem thật ra đúng số bug, đủ ảnh, không dòng trống; import lại không tạo trùng ngoài ý muốn.
+- **Cần chốt:** người dùng đưa **file .docx mẫu thật** vào `docs/fixtures/` (cùng số bug kỳ vọng); cách nhận biết ranh giới giữa hai bug trong file.
+
+### B3. Đồng bộ GitHub hai chiều (webhook) — nối tiếp D47
+- **Chỉ làm nếu:** dev làm việc hằng ngày trên GitHub Issues. **Làm sau khi deploy** (GitHub cần gọi được vào URL công khai của server).
+- **Vì sao:** D47 chỉ đồng bộ Squash → GitHub; dev đóng issue trên GitHub thì bug trong Squash vẫn "Đang mở", tester không biết để kiểm lại.
+- **Phạm vi dự kiến:** endpoint `POST /api/github/webhook` (không cần session, xác thực bằng chữ ký `X-Hub-Signature-256` với secret riêng từng dự án, lưu mã hoá như token); sự kiện `issues.closed` → chuyển bug sang trạng thái DONE mặc định của dự án, `issues.reopened` → trạng thái mở mặc định; ghi Activity "GitHub: … đã đóng issue". Chống vòng lặp: thay đổi đến từ webhook **không** gọi lại `syncGithubStatus`. Tab Cài đặt → GitHub hiện URL webhook + secret để Owner dán vào repo.
+- **Xong khi:** đóng / mở lại issue trên GitHub thật → bug đổi trạng thái trong vài giây; chữ ký sai → 401, không đổi gì; issue không gắn bug nào → bỏ qua; không lặp vô hạn.
+- **Cần chốt:** đóng issue thì chuyển sang trạng thái nào (Fixed hay Closed — mỗi dự án tự chọn?); có đồng bộ comment không (đề xuất không).
+
+### B4. Chú thích ảnh: khoanh tròn, mũi tên, chữ (người dùng đề xuất 2026-12-11)
+- **Vì sao:** ảnh chụp màn hình là bằng chứng chính của bug; hiện tester phải sửa ảnh bằng công cụ khác rồi mới dán vào. Khoanh ngay trong Squash nhanh hơn, dev nhìn là thấy chỗ lỗi.
+- **Phạm vi dự kiến:** dán / tải ảnh xong (form log bug và trang chi tiết) có nút "Chú thích" mở trình sửa ngay trong trình duyệt: khoanh **elip / hình chữ nhật**, **mũi tên**, **chữ**, bút vẽ tự do, **cắt ảnh (crop)** — kéo khung chọn vùng giữ lại, có nút áp dụng / huỷ, cắt xong vẫn vẽ tiếp được (người dùng chốt 2026-12-11: cần crop), chọn màu (mặc định đỏ) + độ dày, hoàn tác / làm lại, xoá hình. Lưu = xuất PNG rồi tải lên bằng API upload sẵn có (kiểm magic bytes, giới hạn 20MB như D2), thay ảnh trong trường. Vẽ bằng canvas thuần, không thêm thư viện nếu làm được (tra context7 trước khi quyết). Dùng được bằng chuột + cảm ứng; phím tắt Ctrl+Z.
+- **Xong khi:** dán ảnh → cắt bỏ phần thừa → khoanh 2 chỗ + 1 mũi tên + chữ → lưu → bug hiện ảnh đã khoanh (cả trong export Excel); hoàn tác hoạt động; ảnh lớn (4K) không lag / không vượt giới hạn; vi/en, dark mode; người ngoài dự án không đọc được ảnh (như cũ).
+- **Đã chốt (người dùng 2026-12-11):** lưu xong **thay hẳn ảnh gốc** (không giữ bản gốc); **không** sửa lại chú thích sau khi lưu — mở lại chỉ vẽ tiếp lên ảnh đã lưu; **có** crop. Che mờ (pixel hoá vùng chọn để che email, mật khẩu, thông tin khách hàng): AI đề xuất có, **người dùng chưa xác nhận** — hỏi lại trước khi làm.
+
+### B5. Tri thức dự án — bảng tin Thông báo / Đã chốt / Hỏi đáp QA (người dùng đề xuất 2026-12-11)
+- **Vì sao:** những gì team đã thống nhất (quy ước UI, môi trường test, câu trả lời QA hay gặp) đang nằm rải rác trong chat / trí nhớ từng người — đúng vấn đề "log rải rác" của SPEC §1. Mỗi dự án cần một chỗ chung để cả team cùng nắm.
+- **Đã chốt (người dùng 2026-12-11):**
+  - Dạng **bảng tin có phân loại**: mới nhất ở trên; mỗi bài gắn 1 loại **Thông báo / Đã chốt / Hỏi đáp**; lọc theo loại; **ghim** bài quan trọng lên đầu.
+  - **Mọi thành viên** viết bài; chỉ **người viết hoặc Owner** sửa / xoá; **ghim chỉ Owner**.
+  - **Có bình luận** dưới bài (dùng lại kiểu comment của bug: sửa, xoá mềm).
+  - Báo bài mới bằng **chấm "chưa đọc" trong app** (số bài chưa đọc ở tab, nhãn MỚI, bài ghim hiện ở trang dự án) — **không** email.
+- **Phạm vi dự kiến:** route `/p/[key]/knowledge` + tab ở thanh dự án; model mới `Post` (projectId, type, title, body, pinnedAt, authorId, deletedAt, searchText) + `PostComment` + `PostRead` (userId, postId, readAt) — skill `db-change`; nội dung markdown đơn giản (đậm, nghiêng, danh sách, link, `OVF-12` tự thành link tới bug), dán ảnh như form bug (dùng lại upload sẵn có); tìm kiếm có dấu / không dấu qua `normalizeVi` + trigram như bug (B1 dùng chung cách làm); Ctrl+K tìm cả bài viết. Dự án lưu trữ → chỉ đọc. Không phải thành viên → 404 (mọi API).
+- **Xong khi:** Member viết bài "Đã chốt: nút Đăng ký theo design v2" có nhắc OVF-12 (thành link) + ảnh → thành viên khác thấy số chưa đọc ở tab, mở ra thì hết; Owner ghim → bài lên đầu và hiện ở trang dự án; Member khác không sửa / xoá / ghim được bài của người khác (403); người ngoài → 404; bình luận + sửa + xoá được; tìm "thiet ke" ra bài có "thiết kế"; vi/en, sáng/tối, loading / trống / lỗi; build + E2E xanh.
+- **Cần chốt:** không còn — làm được ngay. (Tuỳ chọn sau: gửi email khi có bài Thông báo / Đã chốt — gộp với mục email mời / giao bug nếu làm.)
+
 ## Còn tồn (cần người dùng)
 
 1. **Deploy staging / production**: cần VPS + domain + điền deploy/.env.prod (AUTH_SECRET, mật khẩu Postgres, Google OAuth). File deploy đã sẵn — README mục Deploy.

@@ -14,6 +14,7 @@ import { FieldInput, FieldRow, MemberSelect } from '@/components/fields/field-in
 import type { UploadedFile } from '@/components/fields/images-input'
 import { StatusSelect } from '@/components/fields/status-select'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { ApiError, api, errorMessage } from '@/lib/client/api'
 import { buildValuesSchema } from '@/lib/fields/build-schema'
@@ -29,6 +30,7 @@ export function IssueForm({
   members,
   currentUserId,
   readOnly,
+  github,
   onCreated,
   onCancel,
 }: {
@@ -38,6 +40,8 @@ export function IssueForm({
   members: MemberLike[]
   currentUserId: string
   readOnly?: boolean
+  /** D47: dự án đã nối repo → hiện ô "Tạo issue GitHub" (mặc định tick) */
+  github?: { connected: boolean; repo: string | null }
   /** Khi mở dạng modal: báo về thay vì điều hướng */
   onCreated?: (code: string, number: number) => void
   /** Khi mở dạng modal: nút Huỷ đóng modal thay vì điều hướng */
@@ -50,6 +54,7 @@ export function IssueForm({
   const formRef = useRef<HTMLFormElement>(null)
   const titleRef = useRef<HTMLInputElement | null>(null)
   const [files, setFiles] = useState<Record<string, UploadedFile>>({})
+  const [createOnGithub, setCreateOnGithub] = useState(!!github?.connected)
   const defaultStatus = statuses.find((s) => s.isDefault)?.id ?? statuses[0]?.id ?? ''
   const imageFields = fields.filter((f) => f.type === 'IMAGES')
 
@@ -91,6 +96,15 @@ export function IssueForm({
       const r = await api<{ code: string; number: number }>(`/api/projects/${projectKey}/issues`, {
         body: { title: v.title, statusId: v.statusId, assigneeId: v.assigneeId, values: v.values },
       })
+      // D47: tạo issue GitHub SAU khi bug đã lưu — lỗi GitHub chỉ cảnh báo, bug vẫn còn (bấm tạo lại ở trang chi tiết)
+      if (github?.connected && createOnGithub) {
+        try {
+          const gh = await api<{ number: number }>(`/api/projects/${projectKey}/issues/${r.number}/github`, { method: 'POST' })
+          toast.success(tAll('github.created', { number: gh.number }))
+        } catch (ghErr) {
+          toast.warning(tAll('github.createFailed', { reason: errorMessage(ghErr, tAll) }), { duration: 10_000 })
+        }
+      }
       if (mode === 'new') {
         toast.success(t('created', { code: r.code }), {
           action: { label: t('createdOpen'), onClick: () => router.push(`/p/${projectKey}/${r.number}`) },
@@ -239,6 +253,16 @@ export function IssueForm({
       ))}
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+        {github?.connected && (
+          <label className="mr-auto flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={createOnGithub}
+              onCheckedChange={(c) => setCreateOnGithub(c === true)}
+              disabled={readOnly}
+            />
+            <span>{tAll('github.createOnLog', { repo: github.repo ?? '' })}</span>
+          </label>
+        )}
         {onCancel ? (
           <Button type="button" variant="ghost" onClick={onCancel}>
             {tAll('common.cancel')}

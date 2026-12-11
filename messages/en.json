@@ -66,7 +66,8 @@
     "statuses": "Statuses",
     "members": "Members",
     "import": "Import Excel",
-    "general": "General"
+    "general": "General",
+    "github": "GitHub"
   },
   "locale": {
     "vi": "Tiếng Việt",
@@ -339,7 +340,9 @@
     "TITLE_CHANGED": "{actor} changed the title from \"{from}\" → \"{to}\"",
     "DELETED": "{actor} deleted the bug",
     "empty": "(empty)",
-    "files": "{count, plural, one {# file} other {# files}}"
+    "files": "{count, plural, one {# file} other {# files}}",
+    "GITHUB_LINKED": "{actor} created GitHub issue #{number}",
+    "GITHUB_SYNC_FAILED": "Couldn't sync status to GitHub ({reason})"
   },
   "list": {
     "searchPlaceholder": "Search this project… (with or without accents, or an ID like OVF-12)",
@@ -466,5 +469,51 @@
     "modeKeepHint": "Every column becomes a field with the same name, in the same order — no column is dropped (an existing field with that name is reused). Title / Status columns go to the system columns.",
     "modeMatch": "Match to existing template fields",
     "modeMatchHint": "Auto-match columns to the template’s fields (e.g. \"Severity\" → Priority). Unmatched columns are skipped unless you create new fields."
+  },
+  "github": {
+    "title": "GitHub Issues",
+    "description": "Connect the project to a GitHub repo so each bug can create a matching issue. When a bug moves to a \"Done\" status the issue closes; reopening the bug reopens it.",
+    "repo": "Repository",
+    "repoHint": "owner/repo, or paste https://github.com/owner/repo",
+    "token": "Fine-grained personal access token",
+    "tokenHint": "Create it in GitHub → Settings → Developer settings → Fine-grained tokens: select only this repo, permission Issues: Read and write.",
+    "tokenReplaceHint": "Leave empty to keep the current repo / token. Enter a new token to replace it.",
+    "connect": "Verify & save",
+    "connected": "Connected to {repo}",
+    "connectedToken": "Token ending in …{last4}",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect GitHub?",
+    "disconnectDescription": "Squash deletes the saved token. Issues already created on GitHub and their links stay, but statuses will no longer sync.",
+    "disconnected": "GitHub disconnected",
+    "savedOk": "Connected to {repo}",
+    "notConfigured": "The server has no GITHUB_TOKEN_KEY environment variable, so tokens can't be saved. Add it to .env and restart.",
+    "tokenUnreadable": "The saved token can't be decrypted (server key changed). Enter the token again.",
+    "createOnLog": "Create GitHub issue ({repo})",
+    "createButton": "Create GitHub issue",
+    "creating": "Creating issue…",
+    "created": "Created GitHub issue #{number}",
+    "createFailed": "Bug saved, but the GitHub issue wasn't created: {reason}",
+    "issueLink": "GitHub #{number}",
+    "body": {
+      "status": "Status",
+      "assignee": "Assignee",
+      "reporter": "Reporter",
+      "openInSquash": "Open in Squash:",
+      "footer": "Created from Squash ·"
+    },
+    "errors": {
+      "BAD_TOKEN": "GitHub token is invalid or expired",
+      "NO_ACCESS": "The token has no access to this repo (needs Issues: Read and write)",
+      "NOT_FOUND": "Repo not found, or the token isn't granted access to it",
+      "ISSUES_DISABLED": "Issues are disabled on this repo",
+      "RATE_LIMITED": "GitHub rate limit reached, try again in a few minutes",
+      "NETWORK": "Couldn't reach GitHub",
+      "UNKNOWN": "GitHub returned an unknown error",
+      "NOT_CONFIGURED": "The server has no GITHUB_TOKEN_KEY configured",
+      "NOT_CONNECTED": "This project isn't connected to a GitHub repo",
+      "ALREADY_LINKED": "This bug already has a GitHub issue",
+      "repoFormat": "Repository must look like owner/repo",
+      "tokenFormat": "Token may only contain letters, digits and _"
+    }
   }
 }

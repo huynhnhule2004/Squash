@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { CheckIcon, LinkIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { CheckIcon, ExternalLinkIcon, CircleDotIcon, LinkIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { Confirm } from '@/components/common/confirm'
 import { useErrorText } from '@/components/common/use-error-text'
 import { FieldDisplay } from '@/components/fields/field-display'
@@ -37,9 +37,12 @@ export type IssueDetailData = {
     assigneeId: string | null
     reporterId: string
     values: Record<string, unknown>
+    githubIssueNumber: number | null
+    githubIssueUrl: string | null
     createdAt: string
     updatedAt: string
   }
+  github: { connected: boolean; repo: string | null }
   reporter: { id: string; name: string } | null
   fields: (FieldLike & { id: string })[]
   statuses: StatusLike[]
@@ -203,6 +206,11 @@ export function IssueDetail({
               </Button>
             )}
           </SideRow>
+          {(issue.githubIssueUrl || data.github.connected) && (
+            <SideRow label="GitHub">
+              <GithubLink data={data} readOnly={readOnly} onChanged={refresh} />
+            </SideRow>
+          )}
           <SideRow label={t('reporter')}>
             <span className="text-sm">{data.reporter?.name}</span>
           </SideRow>
@@ -229,6 +237,46 @@ export function IssueDetail({
         </ul>
       </section>
     </div>
+  )
+}
+
+/** D47: link issue GitHub, hoặc nút tạo khi bug chưa có (bug cũ / import / lần tạo trước lỗi). */
+function GithubLink({ data, readOnly, onChanged }: { data: IssueDetailData; readOnly: boolean; onChanged: () => void }) {
+  const tAll = useTranslations()
+  const [busy, setBusy] = useState(false)
+  const { issue, project } = data
+  // chỉ nhận link https://github.com/... để không render URL lạ
+  if (issue.githubIssueUrl && issue.githubIssueNumber && /^https:\/\/github\.com\//.test(issue.githubIssueUrl)) {
+    return (
+      <a
+        href={issue.githubIssueUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+      >
+        <CircleDotIcon className="size-4" aria-hidden />
+        {tAll('github.issueLink', { number: issue.githubIssueNumber })}
+        <ExternalLinkIcon className="size-3" aria-hidden />
+      </a>
+    )
+  }
+  if (!data.github.connected) return null
+  async function create() {
+    setBusy(true)
+    try {
+      const r = await api<{ number: number }>(`/api/projects/${project.key}/issues/${issue.number}/github`, { method: 'POST' })
+      toast.success(tAll('github.created', { number: r.number }))
+      onChanged()
+    } catch (e) {
+      toast.error(errorMessage(e, tAll))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Button variant="outline" size="sm" className="justify-self-start" onClick={create} disabled={readOnly || busy}>
+      <CircleDotIcon /> {busy ? tAll('github.creating') : tAll('github.createButton')}
+    </Button>
   )
 }
 

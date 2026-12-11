@@ -66,7 +66,8 @@
     "statuses": "Trạng thái",
     "members": "Thành viên",
     "import": "Import Excel",
-    "general": "Chung"
+    "general": "Chung",
+    "github": "GitHub"
   },
   "locale": {
     "vi": "Tiếng Việt",
@@ -339,7 +340,9 @@
     "TITLE_CHANGED": "{actor} đổi tiêu đề từ \"{from}\" → \"{to}\"",
     "DELETED": "{actor} đã xoá bug",
     "empty": "(trống)",
-    "files": "{count} tệp"
+    "files": "{count} tệp",
+    "GITHUB_LINKED": "{actor} đã tạo issue GitHub #{number}",
+    "GITHUB_SYNC_FAILED": "Không đồng bộ được trạng thái sang GitHub ({reason})"
   },
   "list": {
     "searchPlaceholder": "Tìm trong dự án… (có dấu hoặc không, hoặc mã OVF-12)",
@@ -466,5 +469,51 @@
     "modeKeepHint": "Mỗi cột trong file thành một trường cùng tên, đúng thứ tự, không bỏ cột nào (trùng tên trường có sẵn thì dùng luôn). Riêng cột Tiêu đề / Trạng thái vào cột hệ thống.",
     "modeMatch": "Ghép vào trường có sẵn của template",
     "modeMatchHint": "Tự ghép cột vào trường template đang có (vd \"Mức độ\" → Priority). Cột không khớp sẽ bị bỏ qua nếu không chọn tạo trường mới."
+  },
+  "github": {
+    "title": "GitHub Issues",
+    "description": "Nối dự án với một repo GitHub để mỗi bug tạo được issue tương ứng. Bug chuyển sang trạng thái nhóm \"Xong\" thì issue tự đóng, mở lại thì issue mở lại.",
+    "repo": "Repo",
+    "repoHint": "Dạng owner/repo hoặc dán link https://github.com/owner/repo",
+    "token": "Fine-grained personal access token",
+    "tokenHint": "Tạo ở GitHub → Settings → Developer settings → Fine-grained tokens: chọn đúng repo này, quyền Issues: Read and write.",
+    "tokenReplaceHint": "Để trống nếu không đổi repo / token. Nhập token mới để thay.",
+    "connect": "Kiểm tra & lưu",
+    "connected": "Đã nối {repo}",
+    "connectedToken": "Token kết thúc bằng …{last4}",
+    "disconnect": "Gỡ kết nối",
+    "disconnectConfirm": "Gỡ kết nối GitHub?",
+    "disconnectDescription": "Squash xoá token đã lưu. Issue đã tạo trên GitHub và link trong bug vẫn giữ nguyên, nhưng sẽ không đồng bộ trạng thái nữa.",
+    "disconnected": "Đã gỡ kết nối GitHub",
+    "savedOk": "Đã nối {repo}",
+    "notConfigured": "Máy chủ chưa đặt biến môi trường GITHUB_TOKEN_KEY nên chưa lưu được token. Thêm biến này vào .env rồi khởi động lại.",
+    "tokenUnreadable": "Không giải mã được token đã lưu (khoá máy chủ đã đổi). Nhập lại token.",
+    "createOnLog": "Tạo issue GitHub ({repo})",
+    "createButton": "Tạo issue GitHub",
+    "creating": "Đang tạo issue…",
+    "created": "Đã tạo issue GitHub #{number}",
+    "createFailed": "Đã lưu bug nhưng chưa tạo được issue GitHub: {reason}",
+    "issueLink": "GitHub #{number}",
+    "body": {
+      "status": "Trạng thái",
+      "assignee": "Người được giao",
+      "reporter": "Người tạo",
+      "openInSquash": "Mở trong Squash:",
+      "footer": "Tạo từ Squash ·"
+    },
+    "errors": {
+      "BAD_TOKEN": "Token GitHub không hợp lệ hoặc đã hết hạn",
+      "NO_ACCESS": "Token không có quyền với repo này (cần quyền Issues: Read and write)",
+      "NOT_FOUND": "Không tìm thấy repo, hoặc token không được cấp quyền repo này",
+      "ISSUES_DISABLED": "Repo này đang tắt Issues",
+      "RATE_LIMITED": "GitHub đang giới hạn số lần gọi, thử lại sau ít phút",
+      "NETWORK": "Không kết nối được GitHub",
+      "UNKNOWN": "GitHub trả lỗi không xác định",
+      "NOT_CONFIGURED": "Máy chủ chưa cấu hình GITHUB_TOKEN_KEY",
+      "NOT_CONNECTED": "Dự án chưa nối repo GitHub",
+      "ALREADY_LINKED": "Bug này đã có issue GitHub",
+      "repoFormat": "Repo phải có dạng owner/repo",
+      "tokenFormat": "Token chỉ gồm chữ, số và dấu _"
+    }
   }
 }

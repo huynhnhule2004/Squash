@@ -10,6 +10,8 @@ import { buildSearchText } from '@/lib/search/search-text'
 import type { BulkUpdateInput, CreateIssueInput, UpdateIssueInput } from '@/lib/validators/issues'
 import { fileUrl } from './attachments'
 import { fieldsOf } from './fields'
+import { syncGithubStatus } from './github'
+import { githubInfo } from './github-info'
 import { listPeople } from './members'
 import { statusesOf } from './statuses'
 
@@ -177,9 +179,12 @@ export async function getIssue(actor: Actor, key: string, number: number) {
       assigneeId: issue.assigneeId,
       reporterId: issue.reporterId,
       values: readValues(issue.values),
+      githubIssueNumber: issue.githubIssueNumber,
+      githubIssueUrl: issue.githubIssueUrl,
       createdAt: issue.createdAt,
       updatedAt: issue.updatedAt,
     },
+    github: await githubInfo(project.id),
     reporter,
     assignee,
     fields: refs.fields,
@@ -277,6 +282,12 @@ export async function updateIssue(actor: Actor, key: string, number: number, inp
     })
     await tx.project.update({ where: { id: project.id }, data: { updatedAt: new Date() } })
   })
+  if (input.statusId !== undefined && input.statusId !== issue.statusId) {
+    // D47: sau khi commit — lỗi GitHub không làm hỏng việc đổi trạng thái
+    await syncGithubStatus(actor, project.id, [
+      { issueId: issue.id, githubIssueNumber: issue.githubIssueNumber, fromStatusId: issue.statusId, toStatusId: input.statusId },
+    ])
+  }
   return { number: issue.number, changed: activities.length }
 }
 
@@ -346,6 +357,14 @@ export async function bulkUpdate(actor: Actor, key: string, input: BulkUpdateInp
     }
     if (updated) await tx.project.update({ where: { id: project.id }, data: { updatedAt: new Date() } })
   })
+  if (input.statusId !== undefined) {
+    const toStatusId = input.statusId
+    await syncGithubStatus(
+      actor,
+      project.id,
+      issues.map((i) => ({ issueId: i.id, githubIssueNumber: i.githubIssueNumber, fromStatusId: i.statusId, toStatusId })),
+    )
+  }
   return { updated }
 }
 
@@ -358,5 +377,6 @@ export async function getIssueFormData(actor: Actor, key: string) {
     fields: refs.activeFields,
     statuses: refs.statuses,
     members: refs.members,
+    github: await githubInfo(project.id),
   }
 }

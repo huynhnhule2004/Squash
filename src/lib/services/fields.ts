@@ -8,6 +8,7 @@ import { parseOptions, type FieldLike, type FieldOption } from '@/lib/fields/typ
 import { requireMember, requireOwner, type Actor } from '@/lib/permissions'
 import { buildSearchText } from '@/lib/search/search-text'
 import type { FieldInput, UpdateFieldInput } from '@/lib/validators/projects'
+import { githubInfo } from './github-info'
 import { listPeople } from './members'
 import { statusesOf } from './statuses'
 
@@ -38,8 +39,8 @@ export async function fieldsOf(projectId: string, opts: { includeArchived?: bool
 /** GET /template — `{ fields, statuses }` đã sắp xếp (SPEC §6). */
 export async function getTemplate(actor: Actor, key: string, opts: { includeArchived?: boolean } = {}) {
   const { project } = await requireMember(actor, key)
-  const [fields, statuses] = await Promise.all([fieldsOf(project.id, opts), statusesOf(project.id)])
-  return { fields, statuses }
+  const [fields, statuses, github] = await Promise.all([fieldsOf(project.id, opts), statusesOf(project.id), githubInfo(project.id)])
+  return { fields, statuses, github }
 }
 
 function normalizeOptions(type: FieldLike['type'], options: FieldOption[] | undefined): FieldOption[] | undefined {

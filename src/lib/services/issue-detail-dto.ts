@@ -11,6 +11,7 @@ export async function getIssueDetailDto(actor: Actor & { id: string }, key: stri
     canDelete: d.canDelete,
     currentUserId: actor.id,
     issue: { ...d.issue, createdAt: d.issue.createdAt.toISOString(), updatedAt: d.issue.updatedAt.toISOString() },
+    github: d.github,
     reporter: d.reporter,
     fields: d.fields.map((f) => ({ ...f, archivedAt: f.archivedAt ? new Date(f.archivedAt).toISOString() : null })),
     statuses: d.statuses,

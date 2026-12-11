@@ -67,6 +67,10 @@ model Project {
   archivedAt   DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @default(now()) @updatedAt
+  // D47: tích hợp GitHub Issues — token mã hoá AES-256-GCM (lib/github/crypto), không trả về client
+  githubRepo       String? // "owner/repo"
+  githubTokenEnc   String?
+  githubTokenLast4 String?
 
   members       ProjectMember[]
   invites       ProjectInvite[]
@@ -185,6 +189,8 @@ model Issue {
   values        Json      @default("{}") // { [field.key]: value }
   searchText    String    @default("") // normalizeVi(title + giá trị text) — D5
   importBatchId String? // D1
+  githubIssueNumber Int? // D47
+  githubIssueUrl    String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   deletedAt     DateTime?

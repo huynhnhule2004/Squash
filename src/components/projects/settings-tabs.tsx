@@ -15,6 +15,7 @@ export function SettingsTabs({ projectKey, isOwner }: { projectKey: string; isOw
           { href: `${base}/general`, label: t('general') },
           { href: `${base}/template`, label: t('template') },
           { href: `${base}/statuses`, label: t('statuses') },
+          { href: `${base}/github`, label: t('github') },
         ]
       : []),
     { href: `${base}/members`, label: t('members') },

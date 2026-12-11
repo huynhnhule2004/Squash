@@ -59,6 +59,12 @@ export function ActivityItem({ a }: { a: ActivityRow }) {
     case 'TITLE_CHANGED':
       text = t('TITLE_CHANGED', { actor: a.actor.name, from, to })
       break
+    case 'GITHUB_LINKED':
+      text = t('GITHUB_LINKED', { actor: a.actor.name, number: String(a.data.number ?? '') })
+      break
+    case 'GITHUB_SYNC_FAILED':
+      text = t('GITHUB_SYNC_FAILED', { reason: str(a.data.reason) ?? '' })
+      break
     case 'CREATED':
     case 'COMMENTED':
     case 'IMPORTED':

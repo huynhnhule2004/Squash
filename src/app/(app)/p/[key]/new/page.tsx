@@ -28,6 +28,7 @@ export default async function NewIssuePage({ params }: PageProps<'/p/[key]/new'>
         members={data.members}
         currentUserId={ctx.user.id}
         readOnly={ctx.readOnly}
+        github={data.github}
       />
     </div>
   )

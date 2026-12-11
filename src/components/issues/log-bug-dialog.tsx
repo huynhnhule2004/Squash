@@ -14,7 +14,7 @@ import { api, errorMessage } from '@/lib/client/api'
 import type { FieldLike, MemberLike, StatusLike } from '@/lib/fields/types'
 import { IssueForm } from './issue-form'
 
-type Template = { fields: FieldLike[]; statuses: StatusLike[] }
+type Template = { fields: FieldLike[]; statuses: StatusLike[]; github?: { connected: boolean; repo: string | null } }
 
 export function LogBugDialog({
   projectKey,
@@ -75,6 +75,7 @@ export function LogBugDialog({
             projectKey={projectKey}
             fields={tpl.fields.filter((f) => !f.archivedAt)}
             statuses={tpl.statuses}
+            github={tpl.github}
             members={members}
             currentUserId={currentUserId}
             onCancel={() => setOpen(false)}

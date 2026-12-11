@@ -326,7 +326,9 @@
     "changeAssignee": "Change assignee",
     "bulkDone": "{count, plural, one {# bug updated} other {# bugs updated}}",
     "clearSelection": "Clear selection",
-    "openFull": "Open full page"
+    "openFull": "Open full page",
+    "similarTitle": "{count, plural, one {Possible duplicate of # existing bug} other {Possible duplicate of # existing bugs}}",
+    "similarHint": "Open to check before saving. You can still save if this is a different bug."
   },
   "activity": {
     "CREATED": "{actor} created the bug",

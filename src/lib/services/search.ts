@@ -4,7 +4,7 @@ import { prisma } from '@/lib/db'
 import { valuesSearchText } from '@/lib/fields/registry'
 import type { FieldLike, IssueValues } from '@/lib/fields/types'
 import { normalizeVi } from '@/lib/search/normalize'
-import type { Actor } from '@/lib/permissions'
+import { requireMember, type Actor } from '@/lib/permissions'
 import { fieldsOf } from './fields'
 import { listPeople } from './members'
 
@@ -170,4 +170,56 @@ function toHit(r: RawHit, q: string, refs: SnippetRefs | undefined): SearchHit {
     status: { name: r.statusName, color: r.color, category: r.category },
     snippet: makeSnippet(rawTextOf(r.title, r.values, refs), q),
   }
+}
+
+export type SimilarIssue = {
+  number: number
+  code: string
+  title: string
+  status: { name: string; color: string; category: string }
+  score: number
+}
+
+/**
+ * D48: ngưỡng word_similarity — đo thật: tiêu đề gần giống / đảo từ ≈ 0.72–0.91, khác hẳn ≈ 0.19–0.25.
+ * Đo trên tiêu đề đã bỏ dấu.
+ */
+export const SIMILAR_THRESHOLD = 0.6
+
+/** Tiêu đề đủ dài để so (≥ 2 từ và ≥ 6 ký tự sau chuẩn hoá) — tránh báo nhiễu khi mới gõ 1 từ. */
+export function similarQueryOf(title: string): string | null {
+  const nq = normalizeVi(title).slice(0, 300)
+  const words = nq.split(' ').filter(Boolean)
+  return words.length >= 2 && nq.length >= 6 ? nq : null
+}
+
+/**
+ * D48 — bug có tiêu đề gần giống trong CÙNG dự án (kể cả đã đóng), tối đa 5, để cảnh báo trùng khi log.
+ * Không phải thành viên → 404 (requireMember).
+ */
+export async function findSimilarIssues(actor: Actor, key: string, title: string, limit = 5): Promise<SimilarIssue[]> {
+  const { project } = await requireMember(actor, key)
+  const nq = similarQueryOf(title)
+  if (!nq) return []
+  type Row = { number: number; title: string; statusName: string; color: string; category: string; score: number }
+  // So với TIÊU ĐỀ đã bỏ dấu (lower + unaccent ≈ normalizeVi) — trùng được nhận ra qua tiêu đề; so cả searchText
+  // (giá trị các trường) vừa nhiễu vừa chậm (10.000 bug ≈ 450ms). Tiêu đề ngắn → ≈ 200ms.
+  const rows = await prisma.$queryRaw<Row[]>`
+    SELECT number, title, "statusName", color, category, score FROM (
+      SELECT i.number, i.title, s.name AS "statusName", s.color, s.category, i."updatedAt",
+             word_similarity(${nq}, lower(unaccent(i.title)))::float8 AS score
+      FROM "Issue" i
+      JOIN "Status" s ON s.id = i."statusId"
+      WHERE i."projectId" = ${project.id} AND i."deletedAt" IS NULL
+    ) x
+    WHERE score >= ${SIMILAR_THRESHOLD}
+    ORDER BY score DESC, "updatedAt" DESC
+    LIMIT ${limit}`
+  return rows.map((r) => ({
+    number: r.number,
+    code: `${project.key}-${r.number}`,
+    title: r.title,
+    status: { name: r.statusName, color: r.color, category: r.category },
+    score: Math.round(r.score * 100) / 100,
+  }))
 }

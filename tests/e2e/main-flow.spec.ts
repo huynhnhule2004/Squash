@@ -130,9 +130,47 @@ test('luồng chính bằng tiếng Anh: không có key thiếu dạng "issues.x
   await page.getByLabel('Key').fill(key)
   await page.getByRole('button', { name: 'Create project' }).click()
   await expect(page).toHaveURL(`/p/${key}`, { timeout: 20_000 })
-  for (const path of [`/p/${key}`, `/p/${key}/new`, `/p/${key}/settings/template`, `/p/${key}/settings/statuses`, `/p/${key}/settings/members`, `/p/${key}/import`]) {
+  for (const path of [`/p/${key}`, `/p/${key}/new`, `/p/${key}/settings/template`, `/p/${key}/settings/statuses`, `/p/${key}/settings/members`, `/p/${key}/settings/github`, `/p/${key}/import`]) {
     await page.goto(path)
     const body = await page.locator('body').innerText()
-    expect(body, path).not.toMatch(/\b(common|auth|nav|home|projects|members|template|statuses|issues|list|search|import|export|errors|fieldTypes|activity)\.[a-zA-Z]+\b/)
+    expect(body, path).not.toMatch(/\b(common|auth|nav|home|projects|members|template|statuses|issues|list|search|import|export|errors|fieldTypes|activity|github)\.[a-zA-Z]+\b/)
   }
+})
+
+test('D48: gõ tiêu đề gần giống → cảnh báo bug trùng (trang + modal), khác hẳn → không; vẫn lưu được', async ({ page }) => {
+  await register(page, 'Dup Tester')
+  const key = randomKey()
+  await page.getByRole('link', { name: 'Tạo dự án' }).first().click()
+  await page.getByLabel('Tên dự án').fill('Dup')
+  await page.getByLabel('Key').fill(key)
+  await page.getByRole('radio', { name: /Trống/ }).click()
+  await page.getByRole('button', { name: 'Tạo dự án' }).click()
+  await expect(page).toHaveURL(`/p/${key}`, { timeout: 20_000 })
+
+  await page.goto(`/p/${key}/new`)
+  await page.locator('#issue-title').fill('Tràn chữ ở nút Đăng ký trên màn hình Register')
+  await page.locator('#issue-title').press('Control+Enter')
+  await expect(page).toHaveURL(`/p/${key}/1`)
+
+  // trang /new: gõ không dấu, đảo thứ tự → cảnh báo có ${key}-1, link mở tab mới
+  await page.goto(`/p/${key}/new`)
+  await page.locator('#issue-title').pressSequentially('nut dang ky bi tran chu', { delay: 20 })
+  const warn = page.getByRole('status').filter({ hasText: 'Có thể trùng với 1 bug đã có' })
+  await expect(warn).toBeVisible()
+  await expect(warn.getByRole('link', { name: new RegExp(`${key}-1`) })).toHaveAttribute('target', '_blank')
+  // khác hẳn → cảnh báo biến mất
+  await page.locator('#issue-title').fill('Sai màu biểu đồ doanh thu tháng')
+  await expect(page.getByText('Có thể trùng với')).toHaveCount(0)
+  // chỉ cảnh báo, không chặn: lưu bản gần giống vẫn được
+  await page.locator('#issue-title').fill('Nút Đăng ký bị tràn chữ trên iPhone')
+  await expect(warn).toBeVisible()
+  await page.locator('#issue-title').press('Control+Enter')
+  await expect(page).toHaveURL(`/p/${key}/2`)
+
+  // modal từ danh sách cũng có cảnh báo
+  await page.goto(`/p/${key}`)
+  await page.getByRole('button', { name: 'Log bug' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('#issue-title').fill('tran chu nut dang ky')
+  await expect(dialog.getByText(/Có thể trùng với 2 bug đã có/)).toBeVisible()
 })

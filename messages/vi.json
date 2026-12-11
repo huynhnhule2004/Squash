@@ -326,7 +326,9 @@
     "changeAssignee": "Đổi người giao",
     "bulkDone": "Đã cập nhật {count} bug",
     "clearSelection": "Bỏ chọn",
-    "openFull": "Mở trang đầy đủ"
+    "openFull": "Mở trang đầy đủ",
+    "similarTitle": "{count, plural, other {Có thể trùng với # bug đã có}}",
+    "similarHint": "Mở để kiểm tra trước khi lưu. Vẫn lưu được nếu đây là bug khác."
   },
   "activity": {
     "CREATED": "{actor} đã tạo bug",

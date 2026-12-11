@@ -7,12 +7,13 @@ import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { useErrorText } from '@/components/common/use-error-text'
 import { FieldInput, FieldRow, MemberSelect } from '@/components/fields/field-input'
 import type { UploadedFile } from '@/components/fields/images-input'
 import { StatusSelect } from '@/components/fields/status-select'
+import { SimilarIssues } from './similar-issues'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -169,6 +170,7 @@ export function IssueForm({
   }
 
   const titleReg = form.register('title')
+  const titleValue = useWatch({ control: form.control, name: 'title' })
 
   return (
     <form
@@ -192,6 +194,7 @@ export function IssueForm({
           }}
         />
       </FieldRow>
+      {!readOnly && <SimilarIssues projectKey={projectKey} title={titleValue ?? ''} />}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <FieldRow field={{ label: t('status'), required: false }} htmlFor="issue-status">

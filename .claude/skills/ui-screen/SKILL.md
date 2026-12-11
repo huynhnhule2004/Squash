@@ -16,6 +16,7 @@ description: Xây màn hình hoặc component UI của Squash bằng Next.js App
 - Danh sách bug: filter nằm trên URL (`useSearchParams` + `router.replace`), server đọc `searchParams` để tải trang đầu — copy URL sang tab khác ra cùng kết quả.
 
 ## shadcn/ui
+- Tra component bằng MCP `shadcn` (xem ví dụ, props) trước khi dùng.
 - Thêm component: `npx shadcn@latest add button input dialog sheet dropdown-menu select popover command table badge tabs tooltip sonner form calendar checkbox textarea label separator skeleton avatar scroll-area alert-dialog`. Chỉ thêm khi cần.
 - Không sửa file trong `components/ui/` trừ khi bắt buộc; bọc lại ở component riêng.
 - Toast: `sonner`. Xác nhận xoá: `AlertDialog`. Panel chi tiết bên phải: `Sheet`. Command palette Ctrl+K: `CommandDialog`.

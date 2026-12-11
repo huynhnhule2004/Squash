@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: squash
+      POSTGRES_PASSWORD: squash
+      POSTGRES_DB: squash
+    # 5433 trên máy host: cổng 5432 thường bị Postgres khác chiếm (xem PROGRESS.md)
+    ports: ["5433:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U squash"]
+      interval: 2s
+      retries: 30
+volumes:
+  pgdata: {}

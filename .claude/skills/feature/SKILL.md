@@ -9,6 +9,9 @@ description: Làm một lát cắt tính năng xuyên lớp của Squash theo đ
 - Trích đúng gạch đầu dòng SPEC §4.x + dòng API §6 + route §5 + quyết định DECISIONS liên quan. Viết ra 3–8 tiêu chí chấp nhận cụ thể (kiểm tra được).
 - Ai được làm (Owner / Member / người tạo)? Ghi rõ — đây là thứ hay sai nhất.
 
+## 0b. Tra tài liệu
+Dùng MCP `context7` cho mọi API thư viện chưa chắc (đặc biệt Auth.js v5, Next.js App Router mới, next-intl, Prisma). Không đoán chữ ký hàm.
+
 ## 1. Dữ liệu
 Cần đổi schema? → skill `db-change`. Không đổi thì bỏ qua.
 

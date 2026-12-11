@@ -1,0 +1,13 @@
+# Staging local: HTTP thường, không xin chứng chỉ. Cùng header / giới hạn body như Caddyfile production.
+:80 {
+	encode zstd gzip
+	request_body {
+		max_size 60MB
+	}
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+	}
+	reverse_proxy app:3000
+}

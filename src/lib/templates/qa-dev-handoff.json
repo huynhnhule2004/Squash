@@ -1,0 +1,46 @@
+{
+  "id": "qa-dev-handoff",
+  "name": { "vi": "QA + Dev handoff", "en": "QA + Dev handoff" },
+  "description": {
+    "vi": "Từ file QA_Feedback_SinhHoc_TiengAnh.xlsx — có cột file code và commit",
+    "en": "From QA_Feedback_SinhHoc_TiengAnh.xlsx — with code file and commit columns"
+  },
+  "fields": [
+    {
+      "key": "phan_he",
+      "label": { "vi": "Phân hệ", "en": "Module group" },
+      "type": "SELECT",
+      "required": true,
+      "options": [
+        { "value": { "vi": "Sinh học 3D", "en": "Biology 3D" }, "color": "#22c55e" },
+        { "value": { "vi": "Tiếng Anh (CODE WIZ)", "en": "English (CODE WIZ)" }, "color": "#3b82f6" }
+      ]
+    },
+    { "key": "module_vi_tri", "label": { "vi": "Module / Vị trí", "en": "Module / Location" }, "type": "TEXT", "required": true, "rememberValue": true },
+    { "key": "tai_lieu_nguon", "label": { "vi": "Tài liệu nguồn", "en": "Source document" }, "type": "TEXT", "showInList": false },
+    { "key": "ket_qua_mong_doi", "label": { "vi": "Kết quả mong đợi", "en": "Expected result" }, "type": "TEXTAREA", "required": true, "showInList": false },
+    { "key": "ket_qua_thuc_te", "label": { "vi": "Kết quả thực tế", "en": "Actual result" }, "type": "TEXTAREA", "required": true, "showInList": false },
+    {
+      "key": "severity",
+      "label": { "vi": "Mức độ (Severity)", "en": "Severity" },
+      "type": "SELECT",
+      "required": true,
+      "options": [
+        { "value": "Low", "color": "#6b7280" },
+        { "value": "Medium", "color": "#eab308" },
+        { "value": "High", "color": "#f97316" },
+        { "value": "Critical", "color": "#ef4444" }
+      ]
+    },
+    { "key": "phan_hoi_dev", "label": { "vi": "Phản hồi của Dev", "en": "Dev response" }, "type": "TEXTAREA", "showInList": false },
+    { "key": "file_code", "label": { "vi": "File code đã cập nhật", "en": "Updated code files" }, "type": "TEXTAREA", "showInList": false },
+    { "key": "nhanh_git", "label": { "vi": "Nhánh Git / Commit", "en": "Git branch / Commit" }, "type": "TEXT", "showInList": false }
+  ],
+  "statuses": [
+    { "name": "New", "color": "#3b82f6", "category": "OPEN", "isDefault": true },
+    { "name": "In Progress", "color": "#eab308", "category": "IN_PROGRESS" },
+    { "name": "Fixed", "color": "#22c55e", "category": "IN_PROGRESS" },
+    { "name": "Verified", "color": "#6b7280", "category": "DONE" },
+    { "name": "Reopen", "color": "#ef4444", "category": "OPEN" }
+  ]
+}

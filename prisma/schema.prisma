@@ -1,0 +1,289 @@
+// Squash — schema theo SPEC §3 + DECISIONS D1, D2, D3, D21, D22.
+// Trường tuỳ biến của template nằm trong Issue.values (JSONB), KHÔNG thêm cột.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Tài khoản ────────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique // luôn lowercase (D15)
+  name          String
+  image         String?
+  emailVerified DateTime?
+  passwordHash  String? // null với user chỉ dùng Google (D22)
+  locale        String? // 'vi' | 'en' (D21)
+  sessionVersion Int      @default(0) // D32: tăng để vô hiệu mọi JWT cũ
+  createdAt     DateTime  @default(now())
+
+  accounts         Account[]
+  memberships      ProjectMember[]
+  reportedIssues   Issue[]         @relation("IssueReporter")
+  assignedIssues   Issue[]         @relation("IssueAssignee")
+  attachments      Attachment[]
+  comments         Comment[]
+  activities       Activity[]
+  importFiles      ImportFile[]
+  claimedInvites   ProjectInvite[] @relation("InviteClaimer")
+  invitesSent      ProjectInvite[] @relation("InviteInviter")
+}
+
+// Chuẩn Auth.js — dùng cho Google (D22). Không có Session/VerificationToken (session JWT, D16).
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@index([userId])
+}
+
+// ─── Dự án & thành viên ──────────────────────────────────────────────────────
+
+model Project {
+  id           String    @id @default(cuid())
+  name         String
+  key          String    @unique // 2–6 chữ in hoa, vd "OVF"
+  description  String?
+  issueCounter Int       @default(0)
+  archivedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
+
+  members       ProjectMember[]
+  invites       ProjectInvite[]
+  fields        TemplateField[]
+  statuses      Status[]
+  issues        Issue[]
+  attachments   Attachment[]
+  importPresets ImportPreset[]
+  importFiles   ImportFile[]
+}
+
+enum Role {
+  OWNER
+  MEMBER
+}
+
+model ProjectMember {
+  projectId String
+  userId    String
+  role      Role     @default(MEMBER)
+  joinedAt  DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@index([userId])
+}
+
+model ProjectInvite {
+  id        String   @id @default(cuid())
+  projectId String
+  email     String // lowercase (D15)
+  role      Role     @default(MEMBER)
+  createdAt DateTime @default(now())
+  invitedById String?
+  // D31: user mật khẩu (email chưa xác minh) đăng ký đúng email → chờ Owner duyệt
+  claimedById String?
+  claimedAt   DateTime?
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  invitedBy User?   @relation("InviteInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  claimedBy User?   @relation("InviteClaimer", fields: [claimedById], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, email])
+  @@index([email])
+  @@index([claimedById])
+}
+
+// ─── Template ────────────────────────────────────────────────────────────────
+
+enum FieldType {
+  TEXT
+  TEXTAREA
+  NUMBER
+  SELECT
+  MULTISELECT
+  DATE
+  USER
+  URL
+  CHECKBOX
+  IMAGES
+}
+
+model TemplateField {
+  id            String    @id @default(cuid())
+  projectId     String
+  key           String // slug bất biến
+  label         String
+  type          FieldType
+  required      Boolean   @default(false)
+  options       Json? // SELECT/MULTISELECT: [{ value, color }]
+  helpText      String?
+  order         Int
+  showInList    Boolean   @default(true)
+  rememberValue Boolean   @default(false)
+  archivedAt    DateTime?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, key])
+  @@index([projectId, order])
+}
+
+enum StatusCategory {
+  OPEN
+  IN_PROGRESS
+  DONE
+}
+
+model Status {
+  id        String         @id @default(cuid())
+  projectId String
+  name      String
+  color     String
+  category  StatusCategory
+  order     Int
+  isDefault Boolean        @default(false)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  issues  Issue[]
+
+  @@index([projectId, order])
+}
+
+// ─── Bug ─────────────────────────────────────────────────────────────────────
+
+model Issue {
+  id            String    @id @default(cuid())
+  projectId     String
+  number        Int
+  title         String
+  statusId      String
+  assigneeId    String?
+  reporterId    String
+  values        Json      @default("{}") // { [field.key]: value }
+  searchText    String    @default("") // normalizeVi(title + giá trị text) — D5
+  importBatchId String? // D1
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  status   Status  @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  assignee User?   @relation("IssueAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reporter User    @relation("IssueReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+
+  attachments Attachment[]
+  comments    Comment[]
+  activities  Activity[]
+
+  @@unique([projectId, number])
+  @@index([projectId, statusId])
+  @@index([projectId, createdAt])
+  @@index([projectId, assigneeId])
+  @@index([projectId, reporterId])
+  @@index([projectId, importBatchId])
+  // Tạo ở migration search_indexes (cần extension pg_trgm). Khai báo ở đây để
+  // `prisma migrate dev` không sinh lệnh DROP hai index này.
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Issue_searchText_trgm_idx")
+  @@index([values(ops: JsonbPathOps)], type: Gin, map: "Issue_values_gin_idx")
+}
+
+model Attachment {
+  id         String   @id @default(cuid())
+  projectId  String // D2
+  issueId    String? // null khi vừa upload, chưa lưu bug
+  fieldKey   String?
+  storageKey String
+  fileName   String
+  mimeType   String
+  size       Int
+  uploadedBy String
+  createdAt  DateTime @default(now())
+
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  issue    Issue?  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  uploader User    @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+
+  @@index([issueId])
+  @@index([projectId, issueId, createdAt])
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  issueId   String
+  authorId  String
+  body      String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
+  deletedAt DateTime? // xoá mềm (PROGRESS GĐ3)
+
+  issue  Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  author User  @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([issueId, createdAt])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  issueId   String
+  actorId   String
+  type      String // CREATED | FIELD_CHANGED | STATUS_CHANGED | ASSIGNED | COMMENTED | IMPORTED
+  data      Json
+  createdAt DateTime @default(now())
+
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  actor User  @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([issueId, createdAt])
+}
+
+// ─── Import ──────────────────────────────────────────────────────────────────
+
+model ImportPreset {
+  id        String   @id @default(cuid())
+  projectId String
+  name      String
+  mapping   Json
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+// D3 — file tạm khi import, hết hạn 24h
+model ImportFile {
+  id         String   @id @default(cuid())
+  projectId  String
+  storageKey String
+  fileName   String
+  uploadedBy String
+  createdAt  DateTime @default(now())
+
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploader User    @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+
+  @@index([projectId])
+}

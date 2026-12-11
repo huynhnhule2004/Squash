@@ -1,0 +1,17 @@
+# Thử bộ deploy production NGAY TRÊN MÁY (không cần domain): Caddy phục vụ HTTP ở http://localhost:8088.
+# Dùng chồng lên file production:
+#   docker compose -p squash-staging -f docker-compose.prod.yml -f docker-compose.local-staging.yml --env-file .env.staging up -d --build
+# KHÔNG dùng file này trên server thật.
+services:
+  caddy:
+    ports: !override
+      - "8088:80"
+    volumes: !override
+      - ./Caddyfile.local:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+  backup:
+    # chạy backup 1 lần khi khởi động là đủ để kiểm; vòng lặp 24h giữ nguyên như production
+    volumes: !override
+      - ./backups-staging:/backups
+      - ./scripts/backup-loop.sh:/backup-loop.sh:ro

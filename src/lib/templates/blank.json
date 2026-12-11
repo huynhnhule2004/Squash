@@ -1,0 +1,14 @@
+{
+  "id": "blank",
+  "name": { "vi": "Trống", "en": "Blank" },
+  "description": {
+    "vi": "Chỉ có trường hệ thống, tự thêm trường sau",
+    "en": "System fields only — add your own later"
+  },
+  "fields": [],
+  "statuses": [
+    { "name": "New", "color": "#3b82f6", "category": "OPEN", "isDefault": true },
+    { "name": "In Progress", "color": "#eab308", "category": "IN_PROGRESS" },
+    { "name": "Done", "color": "#22c55e", "category": "DONE" }
+  ]
+}

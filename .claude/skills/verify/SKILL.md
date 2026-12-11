@@ -25,8 +25,9 @@ Theo skill `dev-env`: DB healthy, migrate, seed, dev server chạy nền, `/logi
 Với mỗi ý trong SPEC §8 của giai đoạn (bản copy ở `docs/PROGRESS.md`):
 1. Viết kịch bản kiểm tra: dữ liệu đầu vào, thao tác, kết quả kỳ vọng **đo được** (số lượng, chuỗi, mã HTTP).
 2. Ưu tiên kiểm bằng test tự động có sẵn (E2E/integration). Nếu chưa có test cho ý đó và ý đó là luồng chính → viết E2E (skill `testing`).
-3. Kiểm thêm trên trình duyệt bằng Playwright MCP cho ý có UI: navigate → thao tác → `browser_snapshot` đọc kết quả. Ý về quyền: đăng nhập user khác (context riêng) và kiểm tra 404.
-4. Ý về hiệu năng: chạy script đo, ghi p50/p95.
+3. Kiểm thêm trên trình duyệt bằng MCP `squash-browser` (Playwright) cho ý có UI: navigate → thao tác → `browser_snapshot` đọc kết quả. Ý về quyền: đăng nhập user khác (context riêng) và kiểm tra 404.
+4. Ý về hiệu năng: chạy script đo, ghi p50/p95. Với trang (danh sách bug 50 dòng, tìm Ctrl+K): MCP `chrome-devtools` ghi performance trace, ghi LCP / thời gian request `/api/search`.
+5. Console + network: `chrome-devtools` — không có lỗi đỏ, không request 4xx/5xx bất thường, không request lặp vô hạn.
 
 Gợi ý kịch bản sẵn:
 | GĐ | Ý | Cách kiểm |

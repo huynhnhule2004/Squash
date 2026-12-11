@@ -25,9 +25,20 @@ Web app log bug theo dự án với template tuỳ biến. Dự án được cod
 | Chạy app local (Docker, migrate, dev server) | `dev-env` |
 | Kiểm tra "Xong khi" + bằng chứng | `verify` |
 | SPEC thiếu / mâu thuẫn / người dùng trả lời câu hỏi | `spec-update` |
+| Deploy staging / production, smoke test, backup, rollback | `release` |
 | Commit | `commit` |
 
 Subagents: `spec-reviewer` (đối chiếu SPEC), `security-reviewer` (quyền, input, upload), `qa-tester` (chạy luồng trên trình duyệt).
+
+## MCP (khai báo trong `.mcp.json`, phiên bản đã ghim)
+| MCP | Dùng khi |
+|---|---|
+| `context7` | **Trước khi** viết code với thư viện (Next.js, Auth.js, Prisma, next-intl, TanStack, exceljs…): tra tài liệu đúng phiên bản đang cài, không viết theo trí nhớ |
+| `next-devtools` | Dev server đang chạy: đọc lỗi build/runtime, danh sách route, tài liệu Next.js; nâng cấp Next |
+| `shadcn` | Tìm / xem / thêm component shadcn/ui |
+| `squash-browser` (Playwright) | Thao tác UI như người dùng: đăng nhập, điền form, dán ảnh, chụp màn hình, 1366×768 |
+| `chrome-devtools` | Hiệu năng (trace, LCP), network, console, kiểm tra tràn layout, giả lập mạng chậm |
+| DB | Không có MCP Postgres (bản `postgres-mcp` không cài được trên máy này) → `docker compose exec db psql -U squash -d squash -c "..."`; chỉ SELECT/EXPLAIN trừ khi đang làm migration |
 
 ## Luật cứng
 - Logic nghiệp vụ chỉ nằm trong `src/lib/services/*`; route handler / server action chỉ parse input + gọi service.
@@ -39,6 +50,7 @@ Subagents: `spec-reviewer` (đối chiếu SPEC), `security-reviewer` (quyền, 
 - Có dark mode. Không thêm tính năng ngoài phạm vi SPEC §1 + DECISIONS.
 - Không sửa migration đã commit, không sửa `docs/fixtures/*`, không `prisma db push` (hook chặn).
 - Không được báo "xong" khi chưa chạy kiểm tra thật. Ghi rõ ý nào chưa đạt.
+- Không deploy production khi `docs/UAT.md` chưa có dòng "Đạt" do **người dùng** ký. AI không tự điền dòng đó.
 - Gặp điểm SPEC chưa nói: nếu nhỏ, tự chọn mặc định hợp lý và ghi vào DECISIONS.md (`Mặc định`); nếu ảnh hưởng lớn/khó đảo ngược, hỏi người dùng.
 
 ## Lệnh

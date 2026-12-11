@@ -1,0 +1,63 @@
+{
+  "id": "bug-report",
+  "name": { "vi": "Bug report chuẩn", "en": "Standard bug report" },
+  "description": {
+    "vi": "Từ file ovstem_C1–C3.docx — có vòng test C1, C2, C3",
+    "en": "From ovstem_C1–C3.docx — with test rounds C1, C2, C3"
+  },
+  "fields": [
+    { "key": "module", "label": { "vi": "Module", "en": "Module" }, "type": "TEXT", "required": true, "rememberValue": true },
+    { "key": "steps", "label": { "vi": "Steps", "en": "Steps" }, "type": "TEXTAREA", "required": true, "showInList": false },
+    { "key": "expected_result", "label": { "vi": "Expected result", "en": "Expected result" }, "type": "TEXTAREA", "required": true, "showInList": false },
+    { "key": "actual_result", "label": { "vi": "Actual result", "en": "Actual result" }, "type": "TEXTAREA", "required": true, "showInList": false },
+    {
+      "key": "severity",
+      "label": { "vi": "Severity", "en": "Severity" },
+      "type": "SELECT",
+      "required": true,
+      "options": [
+        { "value": "Low", "color": "#6b7280" },
+        { "value": "Medium", "color": "#eab308" },
+        { "value": "High", "color": "#f97316" },
+        { "value": "Critical", "color": "#ef4444" }
+      ]
+    },
+    {
+      "key": "environment",
+      "label": { "vi": "Environment", "en": "Environment" },
+      "type": "TEXT",
+      "rememberValue": true,
+      "showInList": false,
+      "helpText": { "vi": "vd Chrome, ẩn danh + xoá cache", "en": "e.g. Chrome, incognito + cleared cache" }
+    },
+    { "key": "data_url", "label": { "vi": "Data (URL)", "en": "Data (URL)" }, "type": "URL", "showInList": false },
+    { "key": "test_date", "label": { "vi": "Test date", "en": "Test date" }, "type": "DATE" },
+    { "key": "evidence", "label": { "vi": "Evidence", "en": "Evidence" }, "type": "IMAGES", "required": true, "showInList": false },
+    {
+      "key": "status_note",
+      "label": { "vi": "Status note", "en": "Status note" },
+      "type": "TEXTAREA",
+      "showInList": false,
+      "helpText": { "vi": "Ghi chú khi retest", "en": "Notes when retesting" }
+    },
+    {
+      "key": "round",
+      "label": { "vi": "Round", "en": "Round" },
+      "type": "SELECT",
+      "options": [
+        { "value": "C1", "color": "#3b82f6" },
+        { "value": "C2", "color": "#6366f1" },
+        { "value": "C3", "color": "#a855f7" }
+      ]
+    }
+  ],
+  "statuses": [
+    { "name": "New", "color": "#3b82f6", "category": "OPEN", "isDefault": true },
+    { "name": "Open", "color": "#6366f1", "category": "OPEN" },
+    { "name": "In Progress", "color": "#eab308", "category": "IN_PROGRESS" },
+    { "name": "Fixed", "color": "#22c55e", "category": "IN_PROGRESS" },
+    { "name": "Retest", "color": "#14b8a6", "category": "IN_PROGRESS" },
+    { "name": "Closed", "color": "#6b7280", "category": "DONE" },
+    { "name": "Reopen", "color": "#ef4444", "category": "OPEN" }
+  ]
+}

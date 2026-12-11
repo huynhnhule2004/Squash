@@ -12,6 +12,7 @@ Bản thiết kế chung mà mọi phiên AI phải theo. Khi cần thêm module
 │   ├── DECISIONS.md              # Quyết định bổ sung — ưu tiên hơn SPEC khi mâu thuẫn
 │   ├── ARCHITECTURE.md           # File này
 │   ├── PROGRESS.md               # Tiến độ từng giai đoạn + nhật ký phiên
+│   ├── UAT.md                    # Checklist kiểm thử nghiệm thu cho người thật
 │   └── fixtures/                 # File Excel mẫu (bất biến, không sửa)
 ├── .claude/
 │   ├── settings.json             # Quyền + hooks dùng chung (commit)
@@ -30,8 +31,9 @@ Bản thiết kế chung mà mọi phiên AI phải theo. Khi cần thêm module
 │   ├── seed.ts                   # user demo + 1 dự án mẫu
 │   └── seed-perf.ts              # 10.000 bug để đo tìm kiếm
 ├── src/
-│   ├── i18n/{config,request,locale}.ts   # next-intl, không locale trên URL (D21)
-│   ├── middleware.ts                     # chặn route chưa đăng nhập
+│   ├── i18n/{config,request,locale,actions}.ts  # next-intl, không locale trên URL (D21)
+│   ├── generated/prisma/                 # Prisma 7 client sinh ra (gitignore, D28)
+│   ├── proxy.ts                          # chặn route chưa đăng nhập (Next 16, D27)
 │   ├── app/
 │   │   ├── (auth)/login/page.tsx         # nút Google + form mật khẩu
 │   │   ├── (auth)/register/page.tsx
@@ -42,8 +44,10 @@ Bản thiết kế chung mà mọi phiên AI phải theo. Khi cần thêm module
 │   │   ├── (app)/p/[key]/page.tsx        # danh sách bug
 │   │   ├── (app)/p/[key]/new/page.tsx
 │   │   ├── (app)/p/[key]/[number]/page.tsx
-│   │   ├── (app)/p/[key]/settings/{template,statuses,members}/page.tsx
+│   │   ├── (app)/p/[key]/settings/members/page.tsx
+│   │   ├── (app)/p/[key]/settings/(owner)/{general,template,statuses}/page.tsx  # layout (owner) kiểm Owner ngoài Suspense → Member nhận HTTP 404 thật
 │   │   ├── (app)/p/[key]/import/page.tsx
+│   │   ├── api/session/expired/route.ts  # JWT còn hạn nhưng user đã xoá → signOut
 │   │   └── api/…                         # Route Handlers, bám đúng bảng mục 6 SPEC
 │   ├── components/
 │   │   ├── ui/                           # shadcn/ui sinh ra — không sửa tay trừ khi cần
@@ -54,6 +58,7 @@ Bản thiết kế chung mà mọi phiên AI phải theo. Khi cần thêm module
 │   │   └── import/                       # các bước wizard
 │   └── lib/
 │       ├── db.ts                         # PrismaClient singleton
+│       ├── auth.config.ts                # phần cấu hình Auth.js không đụng DB (dùng cho proxy)
 │       ├── auth.ts                       # Auth.js: Google + Credentials, PrismaAdapter, JWT session
 │       ├── session.ts                    # requireUser() cho server
 │       ├── errors.ts                     # AppError + mã lỗi + toResponse()

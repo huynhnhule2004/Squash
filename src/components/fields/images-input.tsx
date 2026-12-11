@@ -1,0 +1,206 @@
+'use client'
+
+// Trường IMAGES (SPEC §4.4): dán Ctrl+V, kéo thả hoặc chọn file; png/jpg/gif/webp/mp4 ≤ 20MB; thumbnail, bấm xem lớn.
+import { useTranslations } from 'next-intl'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { ImagePlusIcon, Loader2Icon, PlayIcon, XIcon } from 'lucide-react'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { api, errorMessage } from '@/lib/client/api'
+import { cn } from '@/lib/utils'
+
+export type UploadedFile = { id: string; url: string; fileName: string; mimeType: string }
+
+export const ACCEPTED_MIME = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'video/mp4'] as const
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+
+export function ImagesInput({
+  id,
+  projectKey,
+  fieldKey,
+  value,
+  files,
+  onChange,
+  onFilesAdded,
+  disabled,
+  invalid,
+}: {
+  id: string
+  projectKey?: string
+  fieldKey: string
+  value: string[]
+  files: Record<string, UploadedFile>
+  onChange: (ids: string[]) => void
+  onFilesAdded?: (f: UploadedFile[]) => void
+  disabled?: boolean
+  invalid?: boolean
+}) {
+  const t = useTranslations('issues')
+  const tAll = useTranslations()
+  const tClose = useTranslations('common')
+  const [uploading, setUploading] = useState(0)
+  const [dragOver, setDragOver] = useState(false)
+  const [preview, setPreview] = useState<UploadedFile | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const zoneRef = useRef<HTMLDivElement>(null)
+  const valueRef = useRef(value)
+  useEffect(() => {
+    valueRef.current = value
+  }, [value])
+
+  const upload = useCallback(
+    async (list: File[]) => {
+      if (!projectKey || disabled) return
+      const ok: File[] = []
+      for (const f of list) {
+        if (!(ACCEPTED_MIME as readonly string[]).includes(f.type)) toast.error(t('fileTypeError', { name: f.name || 'file' }))
+        else if (f.size > MAX_UPLOAD_BYTES) toast.error(t('fileSizeError', { name: f.name || 'file' }))
+        else ok.push(f)
+      }
+      if (!ok.length) return
+      setUploading((n) => n + ok.length)
+      const added: UploadedFile[] = []
+      await Promise.all(
+        ok.map(async (f, i) => {
+          const fd = new FormData()
+          const name = f.name && f.name !== 'image.png' ? f.name : `paste-${Date.now()}-${i}.${f.type.split('/')[1] ?? 'png'}`
+          fd.append('file', f, name)
+          fd.append('projectKey', projectKey)
+          fd.append('fieldKey', fieldKey)
+          try {
+            const r = await api<UploadedFile>('/api/uploads', { formData: fd })
+            added.push(r)
+          } catch (e) {
+            toast.error(errorMessage(e, tAll))
+          } finally {
+            setUploading((n) => n - 1)
+          }
+        }),
+      )
+      if (added.length) {
+        onFilesAdded?.(added)
+        onChange([...valueRef.current, ...added.map((a) => a.id)])
+      }
+    },
+    [projectKey, disabled, fieldKey, onChange, onFilesAdded, t, tAll],
+  )
+
+  // Dán ảnh: bắt sự kiện paste trên vùng của trường (focus vào vùng) — form log bug cũng chuyển paste toàn cục vào đây.
+  useEffect(() => {
+    const el = zoneRef.current
+    if (!el) return
+    const onPaste = (e: ClipboardEvent) => {
+      const fs = Array.from(e.clipboardData?.files ?? [])
+      if (fs.length) {
+        e.preventDefault()
+        e.stopPropagation()
+        void upload(fs)
+      }
+    }
+    el.addEventListener('paste', onPaste)
+    const onExternal = (e: Event) => void upload((e as CustomEvent<File[]>).detail)
+    el.addEventListener('squash:paste-files', onExternal)
+    return () => {
+      el.removeEventListener('paste', onPaste)
+      el.removeEventListener('squash:paste-files', onExternal)
+    }
+  }, [upload])
+
+  return (
+    <div className="grid gap-2">
+      <div
+        ref={zoneRef}
+        id={id}
+        tabIndex={disabled ? -1 : 0}
+        role="button"
+        data-invalid={invalid || undefined}
+        aria-disabled={disabled}
+        data-images-field={fieldKey}
+        onClick={() => !disabled && inputRef.current?.click()}
+        onKeyDown={(e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && !disabled) {
+            e.preventDefault()
+            inputRef.current?.click()
+          }
+        }}
+        onDragOver={(e) => {
+          e.preventDefault()
+          if (!disabled) setDragOver(true)
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          setDragOver(false)
+          void upload(Array.from(e.dataTransfer.files))
+        }}
+        className={cn(
+          'flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring data-invalid:border-destructive',
+          dragOver && 'border-primary bg-primary/5',
+          disabled && 'cursor-not-allowed opacity-50',
+        )}
+      >
+        {uploading > 0 ? <Loader2Icon className="size-4 animate-spin" /> : <ImagePlusIcon className="size-4" />}
+        {uploading > 0 ? t('uploading', { count: uploading }) : t('dropHint')}
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          hidden
+          accept={ACCEPTED_MIME.join(',')}
+          onChange={(e) => {
+            void upload(Array.from(e.target.files ?? []))
+            e.target.value = ''
+          }}
+        />
+      </div>
+      {value.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label={t('attachments')}>
+          {value.map((fid) => {
+            const f = files[fid]
+            return (
+              <li key={fid} className="group relative">
+                <button
+                  type="button"
+                  onClick={() => f && setPreview(f)}
+                  className="block size-20 overflow-hidden rounded-md border bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  title={f?.fileName}
+                >
+                  {f?.mimeType.startsWith('video/') ? (
+                    <span className="flex size-full items-center justify-center">
+                      <PlayIcon className="size-6 text-muted-foreground" />
+                    </span>
+                  ) : f ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- ảnh người dùng qua /api/files, không tối ưu hoá
+                    <img src={f.url} alt={f.fileName} className="size-full object-cover" />
+                  ) : null}
+                </button>
+                {!disabled && (
+                  <button
+                    type="button"
+                    aria-label={t('removeFile')}
+                    onClick={() => onChange(value.filter((x) => x !== fid))}
+                    className="absolute -top-1.5 -right-1.5 rounded-full border bg-background p-0.5 opacity-90 shadow-sm hover:opacity-100"
+                  >
+                    <XIcon className="size-3" />
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
+        <DialogContent className="max-w-[min(90vw,1200px)] p-2 sm:max-w-[min(90vw,1200px)]" closeLabel={tClose('close')}>
+          <DialogTitle className="sr-only">{preview?.fileName}</DialogTitle>
+          {preview &&
+            (preview.mimeType.startsWith('video/') ? (
+              <video src={preview.url} controls className="max-h-[80vh] w-full" />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element -- xem ảnh gốc
+              <img src={preview.url} alt={preview.fileName} className="max-h-[80vh] w-full object-contain" />
+            ))}
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

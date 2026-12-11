@@ -1,0 +1,71 @@
+{
+  "id": "web-qa",
+  "name": { "vi": "Web QA", "en": "Web QA" },
+  "description": {
+    "vi": "Từ file Issue_report_OVFriends.xlsx — test web theo màn hình",
+    "en": "From Issue_report_OVFriends.xlsx — web testing per screen"
+  },
+  "fields": [
+    {
+      "key": "screen",
+      "label": { "vi": "Screen", "en": "Screen" },
+      "type": "SELECT",
+      "required": true,
+      "rememberValue": true,
+      "options": [
+        { "value": { "vi": "Register", "en": "Register" }, "color": "#3b82f6" },
+        { "value": { "vi": "Trang chủ", "en": "Home" }, "color": "#22c55e" }
+      ]
+    },
+    { "key": "steps_to_reproduce", "label": { "vi": "Steps to reproduce", "en": "Steps to reproduce" }, "type": "TEXTAREA", "required": true, "showInList": false },
+    {
+      "key": "test_data",
+      "label": { "vi": "Test data", "en": "Test data" },
+      "type": "TEXTAREA",
+      "showInList": false,
+      "helpText": { "vi": "URL, tài khoản test", "en": "URL, test account" }
+    },
+    { "key": "expected_result", "label": { "vi": "Expected result", "en": "Expected result" }, "type": "TEXTAREA", "required": true, "showInList": false },
+    { "key": "actual_result", "label": { "vi": "Actual result", "en": "Actual result" }, "type": "TEXTAREA", "required": true, "showInList": false },
+    { "key": "evidence", "label": { "vi": "Evidence", "en": "Evidence" }, "type": "IMAGES", "showInList": false },
+    { "key": "test_environment", "label": { "vi": "Test environment", "en": "Test environment" }, "type": "TEXT", "rememberValue": true, "showInList": false },
+    {
+      "key": "priority",
+      "label": { "vi": "Priority", "en": "Priority" },
+      "type": "SELECT",
+      "required": true,
+      "options": [
+        { "value": "Low", "color": "#6b7280" },
+        { "value": "Medium", "color": "#eab308" },
+        { "value": "High", "color": "#f97316" },
+        { "value": "Critical", "color": "#ef4444" }
+      ]
+    },
+    {
+      "key": "type",
+      "label": { "vi": "Type", "en": "Type" },
+      "type": "SELECT",
+      "required": true,
+      "options": [
+        { "value": "Bug", "color": "#ef4444" },
+        { "value": "CR (Change request)", "color": "#a855f7" },
+        { "value": "Improvement", "color": "#14b8a6" }
+      ]
+    },
+    { "key": "test_date", "label": { "vi": "Test date", "en": "Test date" }, "type": "DATE" },
+    { "key": "dev_note", "label": { "vi": "Dev note", "en": "Dev note" }, "type": "TEXTAREA", "showInList": false },
+    { "key": "pr", "label": { "vi": "PR", "en": "PR" }, "type": "URL", "showInList": false },
+    { "key": "fix_date", "label": { "vi": "Fix date", "en": "Fix date" }, "type": "DATE", "showInList": false },
+    { "key": "retest_date", "label": { "vi": "Retest date", "en": "Retest date" }, "type": "DATE", "showInList": false }
+  ],
+  "statuses": [
+    { "name": "New", "color": "#3b82f6", "category": "OPEN", "isDefault": true },
+    { "name": "Open", "color": "#6366f1", "category": "OPEN" },
+    { "name": "In Progress", "color": "#eab308", "category": "IN_PROGRESS" },
+    { "name": "Fixed", "color": "#22c55e", "category": "IN_PROGRESS" },
+    { "name": "Retest", "color": "#14b8a6", "category": "IN_PROGRESS" },
+    { "name": "Closed", "color": "#6b7280", "category": "DONE" },
+    { "name": "Reopen", "color": "#ef4444", "category": "OPEN" },
+    { "name": "Won't fix", "color": "#a855f7", "category": "DONE" }
+  ]
+}

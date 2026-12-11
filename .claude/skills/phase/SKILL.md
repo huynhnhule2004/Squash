@@ -45,6 +45,9 @@ Nếu phiên sắp hết ngữ cảnh giữa chừng: ghi vào nhật ký PROGRE
 3. Commit cuối (`chore(phase-N): hoàn thành giai đoạn N`).
 4. Báo người dùng: ý đạt / chưa đạt, quyết định `Mặc định` mới thêm (để họ duyệt), việc họ cần tự làm (vd bỏ file fixture), đề xuất mở phiên mới cho giai đoạn sau.
 
+## Riêng GĐ6
+Sau khi các ý tự động xong: dùng skill `release` deploy staging + smoke test, rồi **dừng** và đưa người dùng `docs/UAT.md`. GĐ6 chỉ ✅ khi người dùng ký "Đạt" trong UAT và production đã chạy.
+
 ## Không được
 - Làm sang giai đoạn sau khi giai đoạn này chưa ✅.
 - Tick ý "Xong khi" dựa trên "code trông đúng". Phải chạy.

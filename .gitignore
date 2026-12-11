@@ -13,7 +13,7 @@ next-env.d.ts
 !.env.example
 
 # runtime data
-uploads/
+/uploads/
 tmp/
 *.log
 
@@ -34,3 +34,20 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# next.js extras
+.pnp
+.pnp.*
+*.pem
+.vercel
+npm-debug.log*
+
+# Prisma client sinh ra
+src/generated/
+
+# deploy
+deploy/.env.prod
+deploy/backups/
+!deploy/.env.prod.example
+deploy/.env.staging
+deploy/backups-staging/

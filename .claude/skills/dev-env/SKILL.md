@@ -42,8 +42,11 @@ npx prisma db seed
 ```
 Dev server: chạy bằng Bash với `run_in_background: true` (`npm run dev`), không chạy foreground (sẽ treo). Chờ sẵn sàng bằng Monitor/until-loop kiểm tra `curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/login` = 200.
 
+## Lỗi build / runtime
+Khi dev server đang chạy, dùng MCP `next-devtools` để đọc lỗi biên dịch, lỗi runtime, danh sách route — nhanh và đủ hơn đọc log.
+
 ## Kiểm tra trên trình duyệt
-Dùng công cụ Playwright MCP (`mcp__playwright__browser_*`): navigate `http://localhost:3000`, đăng nhập `demo@squash.local` / `demo1234`, snapshot để đọc DOM, screenshot khi cần xem bố cục. Đóng trình duyệt khi xong.
+Dùng MCP `squash-browser` (Playwright: `mcp__squash-browser__browser_*`; nếu không có thì `mcp__playwright__browser_*`): navigate `http://localhost:3000`, đăng nhập `demo@squash.local` / `demo1234`, snapshot để đọc DOM, screenshot khi cần xem bố cục. Đóng trình duyệt khi xong.
 
 ## Lỗi thường gặp
 | Triệu chứng | Xử lý |

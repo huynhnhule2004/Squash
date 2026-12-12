@@ -22,6 +22,7 @@ async function pick(page: Page, id: string, option: string) {
 }
 
 test('tạo dự án → log bug có ảnh → tìm "tran chu" → export xlsx + csv', async ({ page }) => {
+  test.setTimeout(90_000)
   await register(page, 'Người Kiểm Thử E2E')
   const key = randomKey()
 

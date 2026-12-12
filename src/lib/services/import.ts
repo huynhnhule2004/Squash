@@ -41,7 +41,8 @@ export async function parseImport(actor: Actor, key: string, input: { fileName: 
     throw new AppError('UNSUPPORTED_MEDIA', 'errors.importFormat')
   }
   const id = randomUUID().replace(/-/g, '')
-  const storageKey = `imports/${project.id}/${id}${isCsv ? '.csv' : '.xlsx'}`
+  const isDocx = /\.docx$/i.test(input.fileName)
+  const storageKey = `imports/${project.id}/${id}${isCsv ? '.csv' : isDocx ? '.docx' : '.xlsx'}`
   await storage().put(storageKey, input.data, isCsv ? 'text/csv' : 'application/octet-stream')
   const file = await prisma.importFile.create({
     data: { projectId: project.id, storageKey, fileName: input.fileName.slice(0, 200), uploadedBy: actor.id },
@@ -219,6 +220,8 @@ function guessFieldType(values: string[], rawSample: RawCell[]): FieldType {
   return 'TEXT'
 }
 
+const IMAGE_HEADER = /^(evidence|bang chung|anh|hinh anh|hinh|screenshot|screenshots|anh chup|anh minh hoa|attachment|attachments|dinh kem|file dinh kem)\b/
+
 export function keepColumnsMapping(
   sheetHeaders: string[][],
   rows: Row[],
@@ -230,7 +233,16 @@ export function keepColumnsMapping(
   // Dùng lại trường cùng tên — trừ ẢNH / NGƯỜI DÙNG: ô Excel là chữ / link, lưu vào đó sẽ mất chữ → tạo trường mới
   const byLabel = new Map(existing.filter((f) => f.type !== 'IMAGES' && f.type !== 'USER').map((f) => [f.label.trim().toLowerCase(), f.key]))
   const headers = [...new Set(sheetHeaders.flat())]
+  // D51: file có ảnh nhúng mà dự án chưa có trường ảnh → cột "Evidence / Ảnh / Bằng chứng…" thành trường ẢNH mới
+  // (trước đây ảnh bị bỏ ở chế độ giữ nguyên cột vì không có trường IMAGES nào để gắn).
+  const needImages = rows.some((r) => r.images.length) && !existing.some((f) => f.type === 'IMAGES')
+  const imageHeader = needImages ? headers.find((h) => IMAGE_HEADER.test(normalizeVi(h))) : undefined
   for (const h of headers) {
+    if (h === imageHeader) {
+      columns[h] = NEW_FIELD
+      newFields[h] = { label: h.slice(0, 100), type: 'IMAGES' }
+      continue
+    }
     const raw = rows.map((r) => r.cells[h]).filter((v) => v !== undefined)
     const hasData = raw.some((v) => !isBlankCell(v))
     const s = sys[h]
@@ -248,6 +260,14 @@ export function keepColumnsMapping(
     // → mất chữ), cột trống… đều thành trường cùng tên.
     // Trường trùng tên cột (template có sẵn, hoặc lần import trước) → dùng lại, kể cả khi cột đang trống
     const same = byLabel.get(h.trim().toLowerCase())
+    // D51: cột trùng tên trường ẢNH có sẵn (vd "Evidence" của template C) → ảnh nhúng của dòng vào đúng trường đó,
+    // không tạo thêm trường chữ trùng tên.
+    // Chỉ khi cột KHÔNG có chữ (chỉ có ảnh nhúng) — cột Excel chứa link vẫn thành trường chữ để giữ link (D46).
+    const sameImages = existing.find((f) => f.type === 'IMAGES' && f.label.trim().toLowerCase() === h.trim().toLowerCase())
+    if (sameImages && !hasData && rows.some((r) => r.images.length) && !Object.values(columns).includes(sameImages.key)) {
+      columns[h] = sameImages.key
+      continue
+    }
     if (same) {
       columns[h] = same
       continue

@@ -142,6 +142,7 @@ export function readCsv(buf: Buffer, name = 'CSV'): ParsedSheet[] {
 
 export async function readWorkbook(buf: Buffer, fileName: string): Promise<ParsedSheet[]> {
   if (/\.csv$/i.test(fileName)) return readCsv(buf)
+  if (/\.docx$/i.test(fileName)) return (await import('@/lib/docx/read')).readDocx(buf) // D51
   return readXlsx(buf)
 }
 

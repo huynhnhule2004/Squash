@@ -65,7 +65,7 @@
     "template": "Template",
     "statuses": "Trạng thái",
     "members": "Thành viên",
-    "import": "Import Excel",
+    "import": "Import Excel / Word",
     "general": "Chung",
     "github": "GitHub",
     "knowledge": "Tri thức",
@@ -271,7 +271,7 @@
     "payloadTooLarge": "File quá lớn",
     "unsupportedMedia": "Định dạng file không được hỗ trợ",
     "importEmpty": "File rỗng",
-    "importFormat": "Chỉ nhận file .xlsx hoặc .csv",
+    "importFormat": "Chỉ nhận file .xlsx, .csv hoặc .docx",
     "importFileExpired": "File import đã hết hạn (24 giờ). Hãy tải lên lại.",
     "importNoTitle": "Không có tiêu đề",
     "importTooLarge": "File quá lớn để import (tối đa 20.000 dòng, 200 cột, 50 sheet, 500 ảnh)"
@@ -412,13 +412,13 @@
   },
   "import": {
     "originalAssignee": "Người được giao gốc",
-    "title": "Import Excel",
-    "subtitle": "Nhập bug từ file .xlsx hoặc .csv đang dùng — 4 bước.",
+    "title": "Import Excel / Word",
+    "subtitle": "Nhập bug từ file .xlsx, .csv hoặc Word (.docx) đang dùng — 4 bước.",
     "step1": "Chọn file",
     "step2": "Map cột",
     "step3": "Map giá trị",
     "step4": "Xem trước & Import",
-    "chooseFile": "Chọn file .xlsx / .csv",
+    "chooseFile": "Chọn file .xlsx / .csv / .docx",
     "dropFile": "Kéo thả file vào đây hoặc bấm để chọn",
     "uploading": "Đang đọc file…",
     "sheets": "Sheet",
@@ -475,7 +475,8 @@
     "modeKeep": "Giữ nguyên cột của file (khuyên dùng)",
     "modeKeepHint": "Mỗi cột trong file thành một trường cùng tên, đúng thứ tự, không bỏ cột nào (trùng tên trường có sẵn thì dùng luôn). Riêng cột Tiêu đề / Trạng thái vào cột hệ thống.",
     "modeMatch": "Ghép vào trường có sẵn của template",
-    "modeMatchHint": "Tự ghép cột vào trường template đang có (vd \"Mức độ\" → Priority). Cột không khớp sẽ bị bỏ qua nếu không chọn tạo trường mới."
+    "modeMatchHint": "Tự ghép cột vào trường template đang có (vd \"Mức độ\" → Priority). Cột không khớp sẽ bị bỏ qua nếu không chọn tạo trường mới.",
+    "wordHint": "File Word: mỗi bug một khối \"- Trường: giá trị\" (bắt đầu bằng tiêu đề hoặc \"Bug 1: …\", hoặc mỗi bug một bảng 2 cột). Ảnh trong khối được gắn vào bug đó."
   },
   "github": {
     "title": "GitHub Issues",

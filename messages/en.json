@@ -65,7 +65,7 @@
     "template": "Template",
     "statuses": "Statuses",
     "members": "Members",
-    "import": "Import Excel",
+    "import": "Import Excel / Word",
     "general": "General",
     "github": "GitHub",
     "knowledge": "Knowledge",
@@ -271,7 +271,7 @@
     "payloadTooLarge": "File is too large",
     "unsupportedMedia": "Unsupported file type",
     "importEmpty": "The file is empty",
-    "importFormat": "Only .xlsx or .csv files are accepted",
+    "importFormat": "Only .xlsx, .csv or .docx files are accepted",
     "importFileExpired": "The import file has expired (24 hours). Please upload it again.",
     "importNoTitle": "No title",
     "importTooLarge": "File is too large to import (max 20,000 rows, 200 columns, 50 sheets, 500 images)"
@@ -412,13 +412,13 @@
   },
   "import": {
     "originalAssignee": "Original assignee",
-    "title": "Import Excel",
-    "subtitle": "Import bugs from the .xlsx or .csv file you already use — 4 steps.",
+    "title": "Import Excel / Word",
+    "subtitle": "Import bugs from the .xlsx, .csv or Word (.docx) file you already use — 4 steps.",
     "step1": "Choose file",
     "step2": "Map columns",
     "step3": "Map values",
     "step4": "Preview & import",
-    "chooseFile": "Choose a .xlsx / .csv file",
+    "chooseFile": "Choose a .xlsx / .csv / .docx file",
     "dropFile": "Drop a file here or click to choose",
     "uploading": "Reading file…",
     "sheets": "Sheets",
@@ -475,7 +475,8 @@
     "modeKeep": "Keep the file’s columns (recommended)",
     "modeKeepHint": "Every column becomes a field with the same name, in the same order — no column is dropped (an existing field with that name is reused). Title / Status columns go to the system columns.",
     "modeMatch": "Match to existing template fields",
-    "modeMatchHint": "Auto-match columns to the template’s fields (e.g. \"Severity\" → Priority). Unmatched columns are skipped unless you create new fields."
+    "modeMatchHint": "Auto-match columns to the template’s fields (e.g. \"Severity\" → Priority). Unmatched columns are skipped unless you create new fields.",
+    "wordHint": "Word files: one block of \"- Field: value\" lines per bug (starting with a heading or \"Bug 1: …\", or one 2-column table per bug). Images inside a block are attached to that bug."
   },
   "github": {
     "title": "GitHub Issues",

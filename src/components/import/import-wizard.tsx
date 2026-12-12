@@ -266,7 +266,7 @@ export function ImportWizard({
               type="file"
               hidden
               aria-label={t('chooseFile')}
-              accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+              accept=".xlsx,.csv,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               onChange={(e) => {
                 const f = e.target.files?.[0]
                 if (f) void upload(f)
@@ -274,6 +274,7 @@ export function ImportWizard({
               }}
             />
           </div>
+          <p className="text-xs text-muted-foreground">{t('wordHint')}</p>
 
           {parsed && (
             <>

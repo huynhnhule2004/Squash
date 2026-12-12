@@ -8,7 +8,7 @@ import type { FieldLike, IssueValues } from '@/lib/fields/types'
 import { requireMember, type Actor } from '@/lib/permissions'
 import { buildSearchText } from '@/lib/search/search-text'
 import type { BulkUpdateInput, CreateIssueInput, UpdateIssueInput } from '@/lib/validators/issues'
-import { fileUrl } from './attachments'
+import { fileUrl, pruneIssueAttachments } from './attachments'
 import { fieldsOf } from './fields'
 import { syncGithubStatus } from './github'
 import { githubInfo } from './github-info'
@@ -282,6 +282,16 @@ export async function updateIssue(actor: Actor, key: string, number: number, inp
     })
     await tx.project.update({ where: { id: project.id }, data: { updatedAt: new Date() } })
   })
+  if (input.values) {
+    // D49: ảnh bị thay (chú thích) / gỡ khỏi trường → xoá file, không để bản gốc (có thể chứa thông tin đã che mờ) nằm lại
+    const keep = new Set<string>()
+    for (const f of refs.fields) {
+      if (f.type !== 'IMAGES') continue
+      const v = nextValues[f.key]
+      if (Array.isArray(v)) v.forEach((id) => typeof id === 'string' && keep.add(id))
+    }
+    await pruneIssueAttachments(issue.id, keep)
+  }
   if (input.statusId !== undefined && input.statusId !== issue.statusId) {
     // D47: sau khi commit — lỗi GitHub không làm hỏng việc đổi trạng thái
     await syncGithubStatus(actor, project.id, [

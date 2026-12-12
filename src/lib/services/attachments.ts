@@ -123,3 +123,35 @@ export async function cleanupOrphanAttachments(olderThanMs = 24 * 3600 * 1000) {
   if (rows.length) await prisma.attachment.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } })
   return rows.length
 }
+
+/**
+ * D49: xoá ảnh CHƯA gắn bug (vd ảnh gốc vừa được thay bằng bản chú thích trên form log bug).
+ * Chỉ người tải lên; ảnh đã gắn bug / của người khác / không tồn tại → không làm gì (không lộ thông tin).
+ * Người ngoài dự án → 404.
+ */
+export async function deleteUnattachedUpload(actor: Actor, id: string) {
+  const a = await prisma.attachment.findUnique({
+    where: { id },
+    select: { id: true, storageKey: true, issueId: true, uploadedBy: true, project: { select: { key: true } } },
+  })
+  if (!a) return
+  await requireMember(actor, a.project.key)
+  if (a.issueId !== null || a.uploadedBy !== actor.id) return
+  await prisma.attachment.delete({ where: { id: a.id } })
+  await storage().delete(a.storageKey)
+}
+
+/**
+ * D49: sau khi sửa bug, xoá Attachment + file của bug không còn nằm trong trường IMAGES nào
+ * (ảnh bị thay bằng bản chú thích, hoặc bị gỡ bằng nút X). File xoá sau khi DB đã commit.
+ */
+export async function pruneIssueAttachments(issueId: string, keepIds: Set<string>) {
+  const stale = await prisma.attachment.findMany({
+    where: { issueId, id: { notIn: [...keepIds] } },
+    select: { id: true, storageKey: true },
+  })
+  if (!stale.length) return 0
+  await prisma.attachment.deleteMany({ where: { id: { in: stale.map((x) => x.id) } } })
+  for (const x of stale) await storage().delete(x.storageKey)
+  return stale.length
+}

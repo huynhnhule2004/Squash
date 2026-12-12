@@ -133,7 +133,7 @@ test('luồng chính bằng tiếng Anh: không có key thiếu dạng "issues.x
   for (const path of [`/p/${key}`, `/p/${key}/new`, `/p/${key}/settings/template`, `/p/${key}/settings/statuses`, `/p/${key}/settings/members`, `/p/${key}/settings/github`, `/p/${key}/import`]) {
     await page.goto(path)
     const body = await page.locator('body').innerText()
-    expect(body, path).not.toMatch(/\b(common|auth|nav|home|projects|members|template|statuses|issues|list|search|import|export|errors|fieldTypes|activity|github)\.[a-zA-Z]+\b/)
+    expect(body, path).not.toMatch(/\b(common|auth|nav|home|projects|members|template|statuses|issues|list|search|import|export|errors|fieldTypes|activity|github|annotate)\.[a-zA-Z]+\b/)
   }
 })
 
@@ -173,4 +173,113 @@ test('D48: gõ tiêu đề gần giống → cảnh báo bug trùng (trang + mod
   const dialog = page.getByRole('dialog')
   await dialog.locator('#issue-title').fill('tran chu nut dang ky')
   await expect(dialog.getByText(/Có thể trùng với 2 bug đã có/)).toBeVisible()
+})
+
+test('D49: chú thích ảnh — cắt, che mờ, khoanh, mũi tên, chữ, hoàn tác → thay ảnh gốc, lưu bug, mở lại ở chi tiết', async ({ page }) => {
+  await register(page, 'Annotate Tester')
+  const key = randomKey()
+  await page.getByRole('link', { name: 'Tạo dự án' }).first().click()
+  await page.getByLabel('Tên dự án').fill('Annotate')
+  await page.getByLabel('Key').fill(key)
+  await page.getByRole('radio', { name: /Web QA/ }).click()
+  await page.getByRole('button', { name: 'Tạo dự án' }).click()
+  await expect(page).toHaveURL(`/p/${key}`, { timeout: 20_000 })
+  await page.goto(`/p/${key}/new`)
+
+  // ảnh mẫu 1200×700 có dòng email "nhạy cảm"
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 1200
+    c.height = 700
+    const g = c.getContext('2d')!
+    g.fillStyle = '#f3f4f6'
+    g.fillRect(0, 0, 1200, 700)
+    g.fillStyle = '#2563eb'
+    g.fillRect(450, 300, 220, 60)
+    g.fillStyle = '#111'
+    g.font = '28px sans-serif'
+    g.fillText('Email: khachhang.vip@congty.vn  Mật khẩu: 123456', 80, 120)
+    return c.toDataURL('image/png').split(',')[1]
+  })
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'shot.png', mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') })
+  const pen = page.getByRole('button', { name: /Chú thích ảnh/ })
+  await expect(pen).toHaveCount(1)
+  const oldSrc = await page.locator('ul img').first().getAttribute('src')
+  await pen.click()
+
+  const cv = page.getByTestId('annotate-canvas')
+  await expect(cv).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Lưu ảnh' })).toBeDisabled() // chưa vẽ gì
+  const drag = async (box: { x: number; y: number; width: number; height: number }, W: number, H: number, a: [number, number], b: [number, number]) => {
+    await page.mouse.move(box.x + (a[0] * box.width) / W, box.y + (a[1] * box.height) / H)
+    await page.mouse.down()
+    await page.mouse.move(box.x + (b[0] * box.width) / W, box.y + (b[1] * box.height) / H, { steps: 6 })
+    await page.mouse.up()
+  }
+  let box = (await cv.boundingBox())!
+  await page.getByRole('button', { name: 'Cắt', exact: true }).click()
+  await drag(box, 1200, 700, [40, 40], [1160, 660])
+  await page.getByRole('button', { name: 'Áp dụng' }).click()
+  await expect.poll(() => cv.evaluate((c: HTMLCanvasElement) => `${c.width}x${c.height}`)).toBe('1120x620')
+  box = (await cv.boundingBox())!
+  await page.getByRole('button', { name: 'Che mờ', exact: true }).click()
+  await drag(box, 1120, 620, [30, 45], [800, 100])
+  // vùng chữ email bị pixel hoá: một ô 8×8 chỉ còn ≤ 2 màu (ô có thể nằm vắt qua ranh giới khối)
+  expect(
+    await cv.evaluate((c: HTMLCanvasElement) => {
+      const d = c.getContext('2d')!.getImageData(100, 60, 8, 8).data
+      const s = new Set<string>()
+      for (let i = 0; i < d.length; i += 4) s.add(`${d[i]},${d[i + 1]},${d[i + 2]}`)
+      return s.size
+    }),
+  ).toBeLessThanOrEqual(4)
+  await page.getByRole('button', { name: 'Khoanh', exact: true }).click()
+  await drag(box, 1120, 620, [380, 230], [700, 350])
+  await page.getByRole('button', { name: 'Mũi tên', exact: true }).click()
+  await drag(box, 1120, 620, [950, 520], [720, 330])
+  await page.getByRole('button', { name: 'Chữ', exact: true }).click()
+  await page.mouse.click(box.x + (760 * box.width) / 1120, box.y + (540 * box.height) / 620)
+  await page.getByPlaceholder('Nhập chữ…').fill('Chữ tràn')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Control+z')
+  await expect(page.getByRole('button', { name: /Làm lại/ })).toBeEnabled()
+  await page.keyboard.press('Control+Shift+z')
+  await expect(page.getByRole('button', { name: /Làm lại/ })).toBeDisabled()
+
+  await page.getByRole('button', { name: 'Lưu ảnh' }).click()
+  await expect(page.getByText('Đã lưu ảnh chú thích')).toBeVisible()
+  await expect(page.locator('ul img')).toHaveCount(1)
+  const newSrc = await page.locator('ul img').first().getAttribute('src')
+  expect(newSrc).not.toBe(oldSrc)
+  // ảnh mới đúng kích thước sau cắt; ảnh gốc đã bị xoá (no-store để không lấy cache)
+  expect(
+    await page.evaluate(async (u) => {
+      const bm = await createImageBitmap(await (await fetch(u!)).blob())
+      return `${bm.width}x${bm.height}`
+    }, newSrc),
+  ).toBe('1120x620')
+  expect(await page.evaluate(async (u) => (await fetch(u!, { cache: 'no-store' })).status, oldSrc)).toBe(404)
+
+  // lưu bug
+  await page.getByLabel('Tiêu đề').fill('Bug có ảnh chú thích')
+  await pick(page, '#v-screen', 'Register')
+  await page.locator('#v-steps_to_reproduce').fill('B1')
+  await page.locator('#v-expected_result').fill('OK')
+  await page.locator('#v-actual_result').fill('Lỗi')
+  await pick(page, '#v-priority', 'High')
+  await pick(page, '#v-type', 'Bug')
+  await page.getByLabel('Tiêu đề').press('Control+Enter')
+  await expect(page).toHaveURL(new RegExp(`/p/${key}/1$`))
+  await expect(page.locator('main img').first()).toHaveAttribute('src', newSrc!)
+
+  // trang chi tiết: chú thích tiếp lên ảnh đã lưu → thay ảnh, ảnh trước đó bị xoá
+  await page.getByRole('button', { name: /Chú thích ảnh/ }).first().click()
+  await expect(page.getByTestId('annotate-canvas')).toBeVisible()
+  box = (await page.getByTestId('annotate-canvas').boundingBox())!
+  await page.getByRole('button', { name: 'Khung', exact: true }).click()
+  await drag(box, 1120, 620, [100, 300], [300, 500])
+  await page.getByRole('button', { name: 'Lưu ảnh' }).click()
+  await expect(page.getByText('Đã lưu ảnh chú thích')).toBeVisible()
+  await expect.poll(async () => page.locator('main img').first().getAttribute('src')).not.toBe(newSrc)
+  await expect.poll(() => page.evaluate(async (u) => (await fetch(u!, { cache: 'no-store' })).status, newSrc)).toBe(404)
 })

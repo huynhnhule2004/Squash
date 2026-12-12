@@ -328,7 +328,9 @@
     "clearSelection": "Bỏ chọn",
     "openFull": "Mở trang đầy đủ",
     "similarTitle": "{count, plural, other {Có thể trùng với # bug đã có}}",
-    "similarHint": "Mở để kiểm tra trước khi lưu. Vẫn lưu được nếu đây là bug khác."
+    "similarHint": "Mở để kiểm tra trước khi lưu. Vẫn lưu được nếu đây là bug khác.",
+    "annotate": "Chú thích ảnh {name}",
+    "annotateSaved": "Đã lưu ảnh chú thích"
   },
   "activity": {
     "CREATED": "{actor} đã tạo bug",
@@ -517,5 +519,44 @@
       "repoFormat": "Repo phải có dạng owner/repo",
       "tokenFormat": "Token chỉ gồm chữ, số và dấu _"
     }
+  },
+  "annotate": {
+    "title": "Chú thích ảnh",
+    "description": "Cắt, khoanh, vẽ mũi tên, ghi chữ hoặc che mờ lên ảnh. Lưu sẽ thay ảnh gốc.",
+    "tools": {
+      "crop": "Cắt",
+      "ellipse": "Khoanh",
+      "rect": "Khung",
+      "arrow": "Mũi tên",
+      "text": "Chữ",
+      "pen": "Bút",
+      "blur": "Che mờ"
+    },
+    "hints": {
+      "crop": "Kéo chọn vùng muốn giữ rồi bấm Áp dụng (Enter).",
+      "ellipse": "Kéo để khoanh chỗ lỗi.",
+      "rect": "Kéo để đóng khung.",
+      "arrow": "Kéo từ chỗ bắt đầu tới chỗ cần chỉ.",
+      "text": "Bấm vào ảnh rồi gõ chữ, Enter để xong.",
+      "pen": "Giữ chuột để vẽ tự do.",
+      "blur": "Kéo chọn vùng chứa thông tin nhạy cảm (email, mật khẩu…) để che mờ."
+    },
+    "color": "Màu",
+    "colors": {
+      "red": "Đỏ",
+      "yellow": "Vàng",
+      "green": "Xanh lá",
+      "blue": "Xanh dương",
+      "black": "Đen"
+    },
+    "width": "Độ dày nét",
+    "widthN": "Nét {n}",
+    "undo": "Hoàn tác (Ctrl+Z)",
+    "redo": "Làm lại (Ctrl+Shift+Z)",
+    "clear": "Xoá chú thích",
+    "applyCrop": "Áp dụng",
+    "save": "Lưu ảnh",
+    "textPlaceholder": "Nhập chữ…",
+    "loadError": "Không tải được ảnh"
   }
 }

@@ -328,7 +328,9 @@
     "clearSelection": "Clear selection",
     "openFull": "Open full page",
     "similarTitle": "{count, plural, one {Possible duplicate of # existing bug} other {Possible duplicate of # existing bugs}}",
-    "similarHint": "Open to check before saving. You can still save if this is a different bug."
+    "similarHint": "Open to check before saving. You can still save if this is a different bug.",
+    "annotate": "Annotate {name}",
+    "annotateSaved": "Annotated image saved"
   },
   "activity": {
     "CREATED": "{actor} created the bug",
@@ -517,5 +519,44 @@
       "repoFormat": "Repository must look like owner/repo",
       "tokenFormat": "Token may only contain letters, digits and _"
     }
+  },
+  "annotate": {
+    "title": "Annotate image",
+    "description": "Crop, circle, draw arrows, add text or blur the image. Saving replaces the original.",
+    "tools": {
+      "crop": "Crop",
+      "ellipse": "Circle",
+      "rect": "Box",
+      "arrow": "Arrow",
+      "text": "Text",
+      "pen": "Pen",
+      "blur": "Blur"
+    },
+    "hints": {
+      "crop": "Drag to select the area to keep, then Apply (Enter).",
+      "ellipse": "Drag to circle the problem.",
+      "rect": "Drag to draw a box.",
+      "arrow": "Drag from the start to the spot to point at.",
+      "text": "Click the image and type, Enter to finish.",
+      "pen": "Hold the mouse to draw freely.",
+      "blur": "Drag over sensitive info (emails, passwords…) to blur it."
+    },
+    "color": "Color",
+    "colors": {
+      "red": "Red",
+      "yellow": "Yellow",
+      "green": "Green",
+      "blue": "Blue",
+      "black": "Black"
+    },
+    "width": "Stroke width",
+    "widthN": "Stroke {n}",
+    "undo": "Undo (Ctrl+Z)",
+    "redo": "Redo (Ctrl+Shift+Z)",
+    "clear": "Clear annotations",
+    "applyCrop": "Apply",
+    "save": "Save image",
+    "textPlaceholder": "Type text…",
+    "loadError": "Couldn't load the image"
   }
 }

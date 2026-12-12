@@ -4,10 +4,11 @@
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { ImagePlusIcon, Loader2Icon, PlayIcon, XIcon } from 'lucide-react'
+import { ImagePlusIcon, Loader2Icon, PencilIcon, PlayIcon, XIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { api, errorMessage } from '@/lib/client/api'
 import { cn } from '@/lib/utils'
+import { ImageAnnotator } from './image-annotator'
 
 export type UploadedFile = { id: string; url: string; fileName: string; mimeType: string }
 
@@ -41,6 +42,7 @@ export function ImagesInput({
   const [uploading, setUploading] = useState(0)
   const [dragOver, setDragOver] = useState(false)
   const [preview, setPreview] = useState<UploadedFile | null>(null)
+  const [annotating, setAnnotating] = useState<UploadedFile | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const zoneRef = useRef<HTMLDivElement>(null)
   const valueRef = useRef(value)
@@ -105,6 +107,30 @@ export function ImagesInput({
       el.removeEventListener('squash:paste-files', onExternal)
     }
   }, [upload])
+
+  /**
+   * D49: lưu ảnh đã chú thích → upload file mới (cùng fieldKey) → thay id cũ tại đúng vị trí (thay hẳn ảnh gốc).
+   * File gốc chưa gắn bug thì xoá ngay (để che mờ có tác dụng thật); đã gắn bug thì server xoá khi lưu bug.
+   */
+  async function saveAnnotated(original: UploadedFile, file: File): Promise<boolean> {
+    if (!projectKey) return false
+    const fd = new FormData()
+    fd.append('file', file, file.name)
+    fd.append('projectKey', projectKey)
+    fd.append('fieldKey', fieldKey)
+    try {
+      const r = await api<UploadedFile>('/api/uploads', { formData: fd })
+      onFilesAdded?.([r])
+      onChange(valueRef.current.map((x) => (x === original.id ? r.id : x)))
+      void api(`/api/uploads/${original.id}`, { method: 'DELETE' }).catch(() => undefined)
+      setAnnotating(null)
+      toast.success(t('annotateSaved'))
+      return true
+    } catch (e) {
+      toast.error(errorMessage(e, tAll))
+      return false
+    }
+  }
 
   return (
     <div className="grid gap-2">
@@ -174,6 +200,17 @@ export function ImagesInput({
                     <img src={f.url} alt={f.fileName} className="size-full object-cover" />
                   ) : null}
                 </button>
+                {!disabled && f && f.mimeType.startsWith('image/') && projectKey && (
+                  <button
+                    type="button"
+                    aria-label={t('annotate', { name: f.fileName })}
+                    title={t('annotate', { name: f.fileName })}
+                    onClick={() => setAnnotating(f)}
+                    className="absolute -bottom-1.5 -right-1.5 rounded-full border bg-background p-1 opacity-90 shadow-sm hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <PencilIcon className="size-3" />
+                  </button>
+                )}
                 {!disabled && (
                   <button
                     type="button"
@@ -188,6 +225,16 @@ export function ImagesInput({
             )
           })}
         </ul>
+      )}
+      {annotating && (
+        <ImageAnnotator
+          open
+          src={annotating.url}
+          fileName={annotating.fileName}
+          maxBytes={MAX_UPLOAD_BYTES}
+          onCancel={() => setAnnotating(null)}
+          onSave={(file) => saveAnnotated(annotating, file)}
+        />
       )}
       <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
         <DialogContent className="max-w-[min(90vw,1200px)] p-2 sm:max-w-[min(90vw,1200px)]" closeLabel={tClose('close')}>

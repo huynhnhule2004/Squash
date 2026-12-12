@@ -69,7 +69,13 @@
     "general": "General",
     "github": "GitHub",
     "knowledge": "Knowledge",
-    "unreadCount": "{count} unread posts"
+    "unreadCount": "{count} unread posts",
+    "allProjects": "All projects",
+    "findProject": "Find project…",
+    "noProjectMatch": "No matching project",
+    "toggleProjects": "Collapse / expand project list",
+    "openBugs": "{count, plural, one {# open bug} other {# open bugs}}",
+    "currentProject": "Current project"
   },
   "locale": {
     "vi": "Tiếng Việt",
@@ -390,7 +396,16 @@
     "selectRow": "Select {code}",
     "updated": "Updated",
     "loading": "Loading…",
-    "firstPage": "Go to first page"
+    "firstPage": "Go to first page",
+    "moreFields": "More fields",
+    "rangeOf": "{from}–{to} of {total}",
+    "filterAdd": "Add {label} filter",
+    "filterValue": "{label}: {value}",
+    "filterMore": "+{count}",
+    "removeFilter": "Remove {label} filter",
+    "quickFilters": "Quick filters",
+    "columnsCount": "{visible}/{total}",
+    "emptyCell": "Empty"
   },
   "search": {
     "placeholder": "Search bugs in all projects…",

@@ -58,7 +58,7 @@ export function Highlight({ text, query }: { text: string; query: string }) {
     <>
       {parts.map((p, i) =>
         p.m ? (
-          <mark key={i} className="rounded-sm bg-yellow-200 px-0.5 text-foreground dark:bg-yellow-500/40">
+          <mark key={i} className="rounded-sm bg-highlight px-0.5 text-highlight-foreground">
             {p.s}
           </mark>
         ) : (
@@ -154,13 +154,14 @@ export function CommandPalette() {
       <Button
         variant="outline"
         size="sm"
-        className="w-full max-w-sm justify-start gap-2 text-muted-foreground sm:w-72"
+        // D56: < sm chỉ còn nút icon; từ sm là ô tìm 320px nằm bên trái header
+        className="size-9 justify-center gap-2 px-0 text-muted-foreground sm:h-8 sm:w-80 sm:justify-start sm:px-2.5 coarse:size-10 sm:coarse:h-10"
         onClick={() => openPalette()}
         aria-label={t('open')}
       >
         <SearchIcon />
-        <span className="truncate">{t('placeholder')}</span>
-        <kbd className="ml-auto hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline">{t('shortcut')}</kbd>
+        <span className="hidden truncate sm:inline">{t('placeholder')}</span>
+        <kbd className="ml-auto hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline coarse:hidden">{t('shortcut')}</kbd>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="overflow-hidden p-0 sm:max-w-2xl" showCloseButton={false}>

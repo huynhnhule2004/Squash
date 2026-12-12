@@ -69,7 +69,13 @@
     "general": "Chung",
     "github": "GitHub",
     "knowledge": "Tri thức",
-    "unreadCount": "{count} bài chưa đọc"
+    "unreadCount": "{count} bài chưa đọc",
+    "allProjects": "Tất cả dự án",
+    "findProject": "Tìm dự án…",
+    "noProjectMatch": "Không có dự án khớp",
+    "toggleProjects": "Thu gọn / mở danh sách dự án",
+    "openBugs": "{count, plural, other {# bug đang mở}}",
+    "currentProject": "Dự án đang mở"
   },
   "locale": {
     "vi": "Tiếng Việt",
@@ -390,7 +396,16 @@
     "selectRow": "Chọn {code}",
     "updated": "Đã cập nhật",
     "loading": "Đang tải…",
-    "firstPage": "Về trang đầu"
+    "firstPage": "Về trang đầu",
+    "moreFields": "Trường khác",
+    "rangeOf": "{from}–{to} trong {total}",
+    "filterAdd": "Thêm bộ lọc {label}",
+    "filterValue": "{label}: {value}",
+    "filterMore": "+{count}",
+    "removeFilter": "Bỏ lọc {label}",
+    "quickFilters": "Lọc nhanh",
+    "columnsCount": "{visible}/{total}",
+    "emptyCell": "Trống"
   },
   "search": {
     "placeholder": "Tìm bug trong mọi dự án…",

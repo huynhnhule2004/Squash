@@ -12,7 +12,19 @@ export async function listMyProjects(userId: string) {
     select: { id: true, key: true, name: true, members: { where: { userId }, select: { role: true } } },
     orderBy: { name: 'asc' },
   })
-  return rows.map(({ members, ...p }) => ({ ...p, role: members[0]?.role ?? ('MEMBER' as const) }))
+  if (!rows.length) return []
+  // D56: số bug đang mở cạnh "Danh sách bug" ở sidebar (một groupBy cho mọi dự án)
+  const open = await prisma.issue.groupBy({
+    by: ['projectId'],
+    where: { projectId: { in: rows.map((r) => r.id) }, deletedAt: null, status: { category: { not: 'DONE' } } },
+    _count: { _all: true },
+  })
+  const counts = new Map(open.map((c) => [c.projectId, c._count._all]))
+  // sắp theo tên kiểu tiếng Việt, không phân biệt hoa thường ("ovstem" không bị đẩy xuống cuối như ORDER BY của Postgres)
+  const collator = new Intl.Collator('vi', { sensitivity: 'base', numeric: true })
+  return rows
+    .map(({ members, ...p }) => ({ ...p, role: members[0]?.role ?? ('MEMBER' as const), openCount: counts.get(p.id) ?? 0 }))
+    .sort((x, y) => collator.compare(x.name, y.name))
 }
 
 /**

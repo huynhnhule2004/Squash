@@ -15,15 +15,19 @@ export function MobileSidebar({ projects }: { projects: SidebarProject[] }) {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="md:hidden" aria-label={t('toggleSidebar')}>
+        <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t('toggleSidebar')}>
           <MenuIcon />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="flex w-64 flex-col bg-sidebar p-0" closeLabel={tCommon('close')}>
-        <SheetHeader className="border-b">
-          <SheetTitle>{tCommon('appName')}</SheetTitle>
+      <SheetContent
+        side="left"
+        className="flex w-[272px] flex-col bg-sidebar p-0 pb-[env(safe-area-inset-bottom)] text-sidebar-foreground"
+        closeLabel={tCommon('close')}
+      >
+        <SheetHeader className="h-12 justify-center px-4 py-0">
+          <SheetTitle className="text-[15px]">{tCommon('appName')}</SheetTitle>
         </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-0 flex-1 flex-col">
           <SidebarNav projects={projects} onNavigate={() => setOpen(false)} />
         </div>
       </SheetContent>

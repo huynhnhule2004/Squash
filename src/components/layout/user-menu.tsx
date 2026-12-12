@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { logoutAction } from '@/app/(auth)/actions'
+import { clearAllDrafts } from '@/lib/client/issue-draft'
 import { setUserLocale } from '@/i18n/actions'
 import { locales } from '@/i18n/config'
 
@@ -127,7 +128,12 @@ export function UserMenu({
             </Link>
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={() => startTransition(() => logoutAction())}>
+        <DropdownMenuItem
+          onSelect={() => {
+            clearAllDrafts()
+            startTransition(() => logoutAction())
+          }}
+        >
           <LogOutIcon />
           {t('auth.logout')}
         </DropdownMenuItem>

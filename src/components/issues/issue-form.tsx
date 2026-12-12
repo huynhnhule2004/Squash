@@ -2,29 +2,36 @@
 
 // Form log bug (SPEC §4.4): sinh từ template, zod động dùng chung server, dán ảnh Ctrl+V,
 // Ctrl+Enter = lưu, "Lưu & tạo tiếp" giữ giá trị các trường rememberValue.
+// D61: tự lưu nháp (localStorage theo user + dự án), khôi phục khi mở lại form.
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { useErrorText } from '@/components/common/use-error-text'
 import { FieldInput, FieldRow, MemberSelect } from '@/components/fields/field-input'
-import type { UploadedFile } from '@/components/fields/images-input'
 import { StatusSelect } from '@/components/fields/status-select'
 import { SimilarIssues } from './similar-issues'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { CircleDotIcon } from 'lucide-react'
+import { CircleDotIcon, HistoryIcon } from 'lucide-react'
+import { Confirm } from '@/components/common/confirm'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { ApiError, api, errorMessage } from '@/lib/client/api'
 import { buildValuesSchema } from '@/lib/fields/build-schema'
 import type { FieldLike, MemberLike, StatusLike } from '@/lib/fields/types'
 import { z } from '@/lib/validators/zod-i18n'
+import { type DraftFile, clearDraft, draftKey, readDraft, sanitizeDraft, writeDraft } from '@/lib/client/issue-draft'
 
-type FormValues = { title: string; statusId: string; assigneeId: string | null; values: Record<string, unknown> }
+type FormValues = {
+  title: string
+  statusId: string
+  assigneeId: string | null
+  values: Record<string, unknown>
+}
 
 export function IssueForm({
   projectKey,
@@ -59,7 +66,8 @@ export function IssueForm({
   const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
   const titleRef = useRef<HTMLInputElement | null>(null)
-  const [files, setFiles] = useState<Record<string, UploadedFile>>({})
+  const format = useFormatter()
+  const [files, setFiles] = useState<Record<string, DraftFile>>({})
   const [createOnGithub, setCreateOnGithub] = useState(!!github?.connected)
   const defaultStatus = statuses.find((s) => s.isDefault)?.id ?? statuses[0]?.id ?? ''
   const imageFields = fields.filter((f) => f.type === 'IMAGES')
@@ -71,7 +79,10 @@ export function IssueForm({
         title: z.string().trim().min(1).max(300),
         statusId: z.string().min(1),
         assigneeId: z.string().nullable(),
-        values: buildValuesSchema(fields, { mode: 'create', memberIds: new Set(members.filter((m) => !m.former).map((m) => m.id)) }),
+        values: buildValuesSchema(fields, {
+          mode: 'create',
+          memberIds: new Set(members.filter((m) => !m.former).map((m) => m.id)),
+        }),
       }),
     [fields, members],
   )
@@ -92,15 +103,142 @@ export function IssueForm({
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema) as never,
-    defaultValues: { title: '', statusId: defaultStatus, assigneeId: null, values: emptyValues() },
+    defaultValues: {
+      title: '',
+      statusId: defaultStatus,
+      assigneeId: null,
+      values: emptyValues(),
+    },
   })
   const { errors, isSubmitting } = form.formState
+
+  // ---- D61: bản nháp ----
+  const dKey = readOnly ? null : draftKey(currentUserId, projectKey)
+  const [draft, setDraft] = useState<{
+    restoredAt: number | null
+    savedAt: number | null
+  }>({ restoredAt: null, savedAt: null })
+  /** Giá trị "trống" hiện tại của form (sau reset / "Lưu & tạo tiếp") — giống hệt thì không lưu nháp */
+  const baseline = useRef(JSON.stringify(form.getValues()))
+  const filesRef = useRef(files)
+  const githubRef = useRef(createOnGithub)
+  /** Đã lưu bug xong → không ghi nháp nữa (kể cả lần flush khi unmount) */
+  const doneRef = useRef(false)
+  /** Chưa đọc xong nháp cũ → chưa được ghi / xoá (tránh xoá nháp trước khi kịp khôi phục) */
+  const loadedRef = useRef(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const persistRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    filesRef.current = files
+    githubRef.current = createOnGithub
+    persistRef.current = () => {
+      timer.current = null
+      if (!dKey || doneRef.current || !loadedRef.current) return
+      const v = form.getValues()
+      if (JSON.stringify(v) === baseline.current) {
+        clearDraft(dKey)
+        setDraft((d) => (d.savedAt ? { ...d, savedAt: null } : d))
+        return
+      }
+      const savedAt = Date.now()
+      writeDraft(dKey, {
+        v: 1,
+        savedAt,
+        title: v.title,
+        statusId: v.statusId,
+        assigneeId: v.assigneeId,
+        values: v.values,
+        files: filesRef.current,
+        createOnGithub: githubRef.current,
+      })
+      setDraft((d) => ({ ...d, savedAt }))
+    }
+  })
+  const schedulePersist = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => persistRef.current(), 600)
+  }, [])
+
+  // Khôi phục nháp khi mở form (setTimeout: tránh setState đồng bộ trong effect)
+  useEffect(() => {
+    if (!dKey) return
+    const id = setTimeout(() => {
+      const empty = emptyValues()
+      loadedRef.current = true
+      const d = sanitizeDraft(readDraft(dKey), {
+        fields,
+        statuses,
+        members,
+        empty,
+        defaultStatus,
+      })
+      if (!d) return clearDraft(dKey)
+      form.reset({
+        title: d.title,
+        statusId: d.statusId,
+        assigneeId: d.assigneeId,
+        values: d.values,
+      })
+      setFiles(d.files)
+      if (github?.connected && typeof d.createOnGithub === 'boolean') setCreateOnGithub(d.createOnGithub)
+      setDraft({ restoredAt: d.savedAt, savedAt: d.savedAt })
+    }, 0)
+    return () => clearTimeout(id)
+    // chỉ chạy lúc mở form
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dKey])
+
+  // Mỗi lần sửa → lưu nháp sau 0,6s; đóng form / rời trang → ghi ngay phần còn chờ
+  useEffect(() => {
+    if (!dKey) return
+    const unsubscribe = form.subscribe({ formState: { values: true }, callback: () => schedulePersist() })
+    const flush = () => {
+      if (timer.current) {
+        clearTimeout(timer.current)
+        persistRef.current()
+      }
+    }
+    window.addEventListener('pagehide', flush)
+    return () => {
+      unsubscribe()
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [dKey, form, schedulePersist])
+
+  function discardDraft() {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    if (dKey) clearDraft(dKey)
+    const fresh = {
+      title: '',
+      statusId: defaultStatus,
+      assigneeId: null,
+      values: emptyValues(),
+    }
+    form.reset(fresh)
+    baseline.current = JSON.stringify(form.getValues())
+    setFiles({})
+    setCreateOnGithub(!!github?.connected)
+    setDraft({ restoredAt: null, savedAt: null })
+    setTimeout(() => titleRef.current?.focus(), 0)
+  }
+  // hôm nay → chỉ giờ; ngày khác → ngày + giờ theo locale
+  const draftTime = (ts: number) =>
+    new Date(ts).toDateString() === new Date().toDateString()
+      ? format.dateTime(new Date(ts), { timeStyle: 'short' })
+      : format.dateTime(new Date(ts), { dateStyle: 'short', timeStyle: 'short' })
   const fieldErrors = (errors.values ?? {}) as Record<string, { message?: string } | undefined>
 
   const save = async (v: FormValues, mode: 'save' | 'new') => {
     try {
       const r = await api<{ code: string; number: number }>(`/api/projects/${projectKey}/issues`, {
-        body: { title: v.title, statusId: v.statusId, assigneeId: v.assigneeId, values: v.values },
+        body: {
+          title: v.title,
+          statusId: v.statusId,
+          assigneeId: v.assigneeId,
+          values: v.values,
+        },
       })
       // D47: tạo issue GitHub SAU khi bug đã lưu — lỗi GitHub chỉ cảnh báo, bug vẫn còn (bấm tạo lại ở trang chi tiết)
       if (github?.connected && createOnGithub) {
@@ -111,17 +249,34 @@ export function IssueForm({
           toast.warning(tAll('github.createFailed', { reason: errorMessage(ghErr, tAll) }), { duration: 10_000 })
         }
       }
+      // D61: bug đã lưu → bỏ nháp
+      if (timer.current) clearTimeout(timer.current)
+      timer.current = null
+      if (dKey) clearDraft(dKey)
+      setDraft({ restoredAt: null, savedAt: null })
       if (mode === 'new') {
         toast.success(t('created', { code: r.code }), {
-          action: { label: t('createdOpen'), onClick: () => router.push(`/p/${projectKey}/${r.number}`) },
+          action: {
+            label: t('createdOpen'),
+            onClick: () => router.push(`/p/${projectKey}/${r.number}`),
+          },
         })
         // giữ trường rememberValue, reset phần còn lại, focus lại tiêu đề
-        form.reset({ title: '', statusId: v.statusId, assigneeId: v.assigneeId, values: emptyValues(v.values) })
+        form.reset({
+          title: '',
+          statusId: v.statusId,
+          assigneeId: v.assigneeId,
+          values: emptyValues(v.values),
+        })
+        baseline.current = JSON.stringify(form.getValues())
+        setFiles({})
         setTimeout(() => titleRef.current?.focus(), 0)
         router.refresh()
       } else if (onCreated) {
+        doneRef.current = true
         onCreated(r.code, r.number)
       } else {
+        doneRef.current = true
         toast.success(t('created', { code: r.code }))
         router.push(`/p/${projectKey}/${r.number}`)
         router.refresh()
@@ -202,7 +357,13 @@ export function IssueForm({
             members={members}
             projectKey={projectKey}
             files={files}
-            onFilesAdded={(added) => setFiles((prev) => ({ ...prev, ...Object.fromEntries(added.map((a) => [a.id, a])) }))}
+            onFilesAdded={(added) => {
+              const at = Date.now()
+              setFiles((prev) => ({
+                ...prev,
+                ...Object.fromEntries(added.map((a) => [a.id, { ...a, at }])),
+              }))
+            }}
             disabled={readOnly}
           />
         )}
@@ -283,7 +444,10 @@ export function IssueForm({
       </span>
       <Switch
         checked={createOnGithub}
-        onCheckedChange={setCreateOnGithub}
+        onCheckedChange={(c) => {
+          setCreateOnGithub(c)
+          schedulePersist()
+        }}
         disabled={readOnly}
         aria-label={tAll('github.createOnLog', { repo: github.repo ?? '' })}
       />
@@ -311,16 +475,48 @@ export function IssueForm({
     </div>
   )
 
+  const discardButton = (
+    <Confirm
+      trigger={
+        <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs">
+          {t('draftDiscard')}
+        </Button>
+      }
+      title={t('draftDiscardTitle')}
+      description={t('draftDiscardDesc')}
+      confirmLabel={t('draftDiscard')}
+      onConfirm={discardDraft}
+    />
+  )
+  const restoredBanner = draft.restoredAt && (
+    <div
+      role="status"
+      data-testid="draft-restored"
+      className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+    >
+      <HistoryIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+      <span className="min-w-0 flex-1">{t('draftRestored', { time: draftTime(draft.restoredAt) })}</span>
+      {discardButton}
+    </div>
+  )
+
   const footer = (
     <div
       className={cn(
         'flex items-center gap-2 border-t bg-background/95 py-3 backdrop-blur',
-        modal ? 'sticky -bottom-6 -mx-6 mt-2 px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom))]' : 'sticky bottom-0 z-20 -mx-4 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6',
+        modal
+          ? 'sticky -bottom-6 -mx-6 mt-2 px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom))]'
+          : 'sticky bottom-0 z-20 -mx-4 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6',
       )}
     >
       <span className="mr-auto min-w-0 text-xs text-muted-foreground" aria-live="polite">
         {errorCount > 0 ? (
           <span className="font-medium text-destructive">{t('fixErrors', { count: errorCount })}</span>
+        ) : draft.savedAt ? (
+          <span className="inline-flex flex-wrap items-center gap-x-2" data-testid="draft-status">
+            <span>{t('draftSaved', { time: draftTime(draft.savedAt) })}</span>
+            {discardButton}
+          </span>
         ) : (
           <span className="hidden sm:inline">{t('requiredNote')}</span>
         )}
@@ -346,6 +542,7 @@ export function IssueForm({
 
   return (
     <form ref={formRef} onSubmit={submitSave} onKeyDown={onKeyDown} onPaste={onPaste} className="grid gap-5" noValidate>
+      {restoredBanner}
       {modal ? (
         <>
           {titleBlock}

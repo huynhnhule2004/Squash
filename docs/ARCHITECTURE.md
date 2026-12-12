@@ -83,6 +83,7 @@ Bản thiết kế chung mà mọi phiên AI phải theo. Khi cần thêm module
 │       ├── docx/{read,write,image-size}.ts # D51 import Word; D58 export Word kèm ảnh
 │       ├── github/{app,client,signing,body,target-status,urls}.ts # D59: JWT app, token bản cài, ký state / webhook
 │       ├── jobs/{runner,progress}.ts     # D57: runner việc nền (instrumentation) + quy đổi % tiến độ
+│       ├── client/issue-draft.ts         # D61: nháp form log bug (localStorage), đối chiếu template qua registry
 │       └── templates/{web-qa,qa-dev-handoff,bug-report,blank}.json   # nhãn { vi, en } (D24)
 └── tests/
     ├── unit/                             # Vitest — lib/*, services/*

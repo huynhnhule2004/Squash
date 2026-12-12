@@ -396,7 +396,12 @@
     "githubHint": "Open an issue in {repo} and link it to this bug",
     "fixErrors": "{count, plural, one {# field needs fixing} other {# fields need fixing}}",
     "viewSimilar": "View",
-    "newSubtitle": "Ctrl Enter to save · Ctrl V to paste images"
+    "newSubtitle": "Ctrl Enter to save · Ctrl V to paste images",
+    "draftSaved": "Draft saved at {time}",
+    "draftRestored": "Restored your unsaved draft ({time}).",
+    "draftDiscard": "Discard draft",
+    "draftDiscardTitle": "Discard draft?",
+    "draftDiscardDesc": "What you've entered will be cleared and the form reset."
   },
   "activity": {
     "CREATED": "{actor} created the bug",

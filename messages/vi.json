@@ -396,7 +396,12 @@
     "githubHint": "Mở issue ở {repo} và liên kết với bug này",
     "fixErrors": "{count, plural, other {Còn # trường cần sửa}}",
     "viewSimilar": "Xem",
-    "newSubtitle": "Ctrl Enter để lưu · Ctrl V để dán ảnh vào trường ảnh"
+    "newSubtitle": "Ctrl Enter để lưu · Ctrl V để dán ảnh vào trường ảnh",
+    "draftSaved": "Đã lưu nháp lúc {time}",
+    "draftRestored": "Đã khôi phục bản nháp chưa lưu ({time}).",
+    "draftDiscard": "Bỏ nháp",
+    "draftDiscardTitle": "Bỏ bản nháp?",
+    "draftDiscardDesc": "Nội dung đang nhập sẽ bị xoá và form trở về trống."
   },
   "activity": {
     "CREATED": "{actor} đã tạo bug",

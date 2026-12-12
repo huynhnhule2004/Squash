@@ -94,7 +94,9 @@ async function ProjectCard({ p }: { p: ProjectRow }) {
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="truncate font-medium">{p.name}</div>
+            <div className="line-clamp-2 font-medium break-words" title={p.name}>
+              {p.name}
+            </div>
             <div className="font-mono text-xs text-muted-foreground">{p.key}</div>
           </div>
           <div className="flex shrink-0 gap-1">

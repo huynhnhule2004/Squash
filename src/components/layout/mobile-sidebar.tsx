@@ -19,11 +19,13 @@ export function MobileSidebar({ projects }: { projects: SidebarProject[] }) {
           <MenuIcon />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-64 bg-sidebar p-0" closeLabel={tCommon('close')}>
+      <SheetContent side="left" className="flex w-64 flex-col bg-sidebar p-0" closeLabel={tCommon('close')}>
         <SheetHeader className="border-b">
           <SheetTitle>{tCommon('appName')}</SheetTitle>
         </SheetHeader>
-        <SidebarNav projects={projects} onNavigate={() => setOpen(false)} />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <SidebarNav projects={projects} onNavigate={() => setOpen(false)} />
+        </div>
       </SheetContent>
     </Sheet>
   )

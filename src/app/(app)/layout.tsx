@@ -14,11 +14,13 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
 
   return (
     <div className="flex min-h-svh">
-      <aside className="hidden w-60 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground md:flex">
+      <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col overflow-hidden border-r bg-sidebar text-sidebar-foreground md:flex">
         <div className="flex h-14 items-center border-b px-4">
           <Logo />
         </div>
-        <SidebarNav projects={projects} />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <SidebarNav projects={projects} />
+        </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center gap-2 border-b px-4">

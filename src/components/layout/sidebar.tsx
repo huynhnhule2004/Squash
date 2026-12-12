@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BookOpenIcon, FileUpIcon, FolderIcon, ListIcon, PlusIcon, SettingsIcon, UsersIcon } from 'lucide-react'
 import { api } from '@/lib/client/api'
 import { cn } from '@/lib/utils'
@@ -15,19 +15,22 @@ function NavLink({
   active,
   onNavigate,
   children,
+  title,
 }: {
   href: string
   active: boolean
   onNavigate?: () => void
   children: React.ReactNode
+  title?: string
 }) {
   return (
     <Link
       href={href}
       onClick={onNavigate}
+      title={title}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+        'flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
         active && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
       )}
     >
@@ -57,10 +60,19 @@ export function SidebarNav({ projects, onNavigate }: { projects: SidebarProject[
   const currentKey = pathname.match(/^\/p\/([^/]+)/)?.[1]?.toUpperCase()
   const current = projects.find((p) => p.key === currentKey)
   const unread = useUnread(current?.key, pathname)
+  // Danh sách dự án cuộn riêng → đưa dự án đang mở vào tầm nhìn (chỉ cuộn khung danh sách, không cuộn trang)
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = listRef.current
+    const el = box?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!box || !el) return
+    if (el.offsetTop < box.scrollTop || el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight)
+      box.scrollTop = el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2
+  }, [currentKey])
 
   return (
-    <nav className="grid gap-4 p-3 text-sm">
-      <div className="grid gap-1">
+    <nav className="grid min-w-0 gap-4 p-3 text-sm">
+      <div className="grid min-w-0 gap-1">
         <div className="flex items-center justify-between px-2 pb-1">
           <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('projects')}</span>
           <Link
@@ -76,18 +88,21 @@ export function SidebarNav({ projects, onNavigate }: { projects: SidebarProject[
         {projects.length === 0 ? (
           <p className="px-2 py-1.5 text-muted-foreground">{t('noProjects')}</p>
         ) : (
-          projects.map((p) => (
-            <NavLink key={p.id} href={`/p/${p.key}`} active={p.key === currentKey} onNavigate={onNavigate}>
-              <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-              <span className="truncate">{p.name}</span>
-              <span className="ml-auto font-mono text-xs text-muted-foreground">{p.key}</span>
-            </NavLink>
-          ))
+          // Nhiều dự án: danh sách cuộn riêng (tối đa ~8 dòng) để menu của dự án hiện tại luôn thấy được
+          <div ref={listRef} className="relative grid max-h-[17rem] min-w-0 gap-1 overflow-y-auto overscroll-contain" data-testid="project-nav">
+            {projects.map((p) => (
+              <NavLink key={p.id} href={`/p/${p.key}`} active={p.key === currentKey} onNavigate={onNavigate} title={`${p.name} · ${p.key}`}>
+                <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">{p.key}</span>
+              </NavLink>
+            ))}
+          </div>
         )}
       </div>
 
       {current && (
-        <div className="grid gap-1">
+        <div className="grid min-w-0 gap-1">
           <div className="truncate px-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {current.name}
           </div>

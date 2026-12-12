@@ -113,7 +113,7 @@ Nếu một mục làm không trọn trong phiên → không merge nửa vời: 
 - **Xong khi:** gõ "tran chu nut dang ky" ra OVF có "Tràn chữ ở nút Đăng ký"; tiêu đề khác hẳn không ra gì; người ngoài dự án gọi API → 404; nhanh < 300ms với dự án PERF 10.000 bug; vi/en, dark mode.
 - **Cần chốt:** có tìm cả bug đã đóng (DONE) không — đề xuất có, ghi rõ trạng thái; ngưỡng giống nhau.
 
-### B2. Import Word (ovstem C1–C3)
+### ✅ B2. Import Word (ovstem C1–C3) (xong 2026-12-12, D51 — chờ file .docx thật của người dùng để đối chiếu)
 - **Chỉ làm nếu:** file ovstem vẫn còn dùng, hoặc cần chuyển dữ liệu cũ sang Squash.
 - **Phạm vi dự kiến:** đọc .docx dạng "- Field: value" (mỗi bug một khối), tách ảnh nhúng → Attachment. Đưa vào **wizard import sẵn có** (bước map cột / map giá trị / preview / commit) thay vì làm luồng mới — mỗi "Field" coi như một cột. Cần thư viện đọc docx (tra context7 trước khi chọn, vd mammoth hoặc giải nén XML trực tiếp) + giới hạn kích thước như D36 (file thật nặng 22–40MB).
 - **Xong khi:** import file ovstem thật ra đúng số bug, đủ ảnh, không dòng trống; import lại không tạo trùng ngoài ý muốn.

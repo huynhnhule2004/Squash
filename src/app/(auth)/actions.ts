@@ -5,7 +5,9 @@ import { headers } from 'next/headers'
 import { clientIp, limiters } from '@/lib/rate-limit'
 import { signIn, signOut } from '@/lib/auth'
 import { isAppError } from '@/lib/errors'
-import { registerWithPassword } from '@/lib/services/users'
+import { changeOwnPassword, registerWithPassword } from '@/lib/services/users'
+import { currentUser } from '@/lib/session'
+import { changePasswordInput } from '@/lib/validators/admin'
 import { loginSchema, registerSchema } from '@/lib/validators/auth'
 import { safeCallbackUrl } from '@/lib/safe-url'
 
@@ -38,6 +40,30 @@ export async function registerAction(input: unknown): Promise<AuthActionResult> 
   }
   try {
     await signIn('credentials', { email: parsed.data.email, password: parsed.data.password, redirectTo: '/' })
+  } catch (e) {
+    if (e instanceof AuthError) return { errorKey: 'auth.invalidCredentials' }
+    throw e
+  }
+}
+
+/** D60: đổi mật khẩu (bắt buộc sau khi super admin đặt lại) rồi đăng nhập lại bằng mật khẩu mới. */
+export async function changePasswordAction(input: unknown): Promise<{ errorKey: string; field?: 'current' | 'next' } | undefined> {
+  const user = await currentUser()
+  if (!user) return { errorKey: 'errors.unauthorized' }
+  const parsed = changePasswordInput.safeParse(input)
+  if (!parsed.success) return { errorKey: 'errors.validation' }
+  try {
+    await changeOwnPassword(user.id, parsed.data)
+  } catch (e) {
+    if (isAppError(e)) {
+      const [field, v] = Object.entries(e.fields ?? {})[0] ?? []
+      return { errorKey: v?.key ?? e.messageKey, field: field === 'current' || field === 'next' ? field : undefined }
+    }
+    throw e
+  }
+  // sessionVersion vừa tăng → JWT cũ hết hiệu lực; đăng nhập lại để có phiên mới
+  try {
+    await signIn('credentials', { email: user.email, password: parsed.data.next, redirectTo: '/' })
   } catch (e) {
     if (e instanceof AuthError) return { errorKey: 'auth.invalidCredentials' }
     throw e

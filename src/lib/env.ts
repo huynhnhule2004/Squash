@@ -13,6 +13,8 @@ const schema = z
     AUTH_GOOGLE_ID: z.string().optional(),
     AUTH_GOOGLE_SECRET: z.string().optional(),
     AUTH_PASSWORD_ENABLED: z.enum(['true', 'false']).default('true'),
+    // D60: danh sách email super admin, cách nhau bằng dấu phẩy (nên ≥ 2 người)
+    SUPERADMIN_EMAILS: z.string().optional(),
     STORAGE_DRIVER: z.enum(['local']).default('local'),
     UPLOAD_DIR: z.string().default('./uploads'),
     // D59: GitHub App — thiếu biến nào thì tắt tính năng GitHub (lib/github/app)

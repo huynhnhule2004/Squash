@@ -64,12 +64,14 @@ Bản thiết kế chung mà mọi phiên AI phải theo. Khi cần thêm module
 │       ├── errors.ts                     # AppError + mã lỗi + toResponse()
 │       ├── api.ts                        # handler() bọc route: parse zod, bắt AppError
 │       ├── permissions.ts                # requireMember(key), requireOwner(key)
+│       ├── admin.ts                      # D60: isSuperadmin / requireSuperadmin (SUPERADMIN_EMAILS)
 │       ├── services/                     # TOÀN BỘ logic nghiệp vụ
 │       │   ├── users.ts     projects.ts members.ts  invites.ts
 │       │   ├── fields.ts    statuses.ts templates.ts
 │       │   ├── issues.ts    comments.ts activities.ts attachments.ts
 │       │   ├── search.ts    import.ts   export.ts   jobs.ts   # jobs: việc nền import/export (D57)
 │       │   ├── github.ts    github-info.ts github-webhook.ts   # D59: GitHub App — kết nối, tạo issue, webhook
+│       │   ├── admin.ts                  # D60: super admin — người dùng, Owner dự án, nhật ký
 │       ├── validators/                   # zod schema cho input API (tĩnh)
 │       ├── fields/                       # Registry FieldType — xem dưới
 │       │   ├── registry.ts

@@ -1,10 +1,11 @@
 'use client'
 
 import { useLocale, useTranslations } from 'next-intl'
+import Link from 'next/link'
 import { useTheme } from 'next-themes'
 import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
-import { LanguagesIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
+import { KeyRoundIcon, LanguagesIcon, LogOutIcon, MonitorIcon, MoonIcon, ShieldCheckIcon, SunIcon } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,7 +34,15 @@ function initials(name: string) {
     .join('')
 }
 
-export function UserMenu({ user }: { user: { name: string; email: string; image: string | null } }) {
+export function UserMenu({
+  user,
+  isAdmin = false,
+  hasPassword = false,
+}: {
+  user: { name: string; email: string; image: string | null }
+  isAdmin?: boolean
+  hasPassword?: boolean
+}) {
   const t = useTranslations()
   const locale = useLocale()
   const router = useRouter()
@@ -103,6 +112,21 @@ export function UserMenu({ user }: { user: { name: string; email: string; image:
         </DropdownMenuSub>
 
         <DropdownMenuSeparator />
+        {/* D60: chỉ super admin thấy mục Quản trị */}
+        {isAdmin && (
+          <DropdownMenuItem asChild>
+            <Link href="/admin/users">
+              <ShieldCheckIcon /> {t('admin.title')}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {hasPassword && (
+          <DropdownMenuItem asChild>
+            <Link href="/change-password">
+              <KeyRoundIcon /> {t('auth.changePasswordTitle')}
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => startTransition(() => logoutAction())}>
           <LogOutIcon />
           {t('auth.logout')}

@@ -22,6 +22,10 @@ model User {
   passwordHash   String? // null với user chỉ dùng Google (D22)
   locale         String? // 'vi' | 'en' (D21)
   sessionVersion Int       @default(0) // D32: tăng để vô hiệu mọi JWT cũ
+  // D60: super admin khoá tài khoản / buộc đổi mật khẩu sau khi đặt lại
+  disabledAt         DateTime?
+  mustChangePassword Boolean   @default(false)
+  lastLoginAt        DateTime?
   createdAt      DateTime  @default(now())
 
   accounts        Account[]
@@ -39,6 +43,8 @@ model User {
   postReads       PostRead[]
   notifications   Notification[]  @relation("NotificationUser")
   backgroundJobs  BackgroundJob[]
+  adminActions    AdminAudit[]    @relation("AdminAuditActor")
+  adminTargeted   AdminAudit[]    @relation("AdminAuditTarget")
   notificationsBy Notification[]  @relation("NotificationActor")
 }
 
@@ -456,4 +462,21 @@ model GithubDelivery {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// D60 — nhật ký thao tác của super admin (khoá / mở khoá, đặt lại mật khẩu, đổi Owner, tự vào dự án)
+model AdminAudit {
+  id           String   @id @default(cuid())
+  actorId      String
+  action       String // USER_DISABLED | USER_ENABLED | PASSWORD_RESET | OWNER_ASSIGNED | ADMIN_JOINED
+  targetUserId String?
+  projectId    String? // không khoá ngoại: giữ nhật ký kể cả khi dự án bị xoá
+  data         Json?
+  createdAt    DateTime @default(now())
+
+  actor      User  @relation("AdminAuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  targetUser User? @relation("AdminAuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([targetUserId])
 }

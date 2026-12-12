@@ -10,8 +10,9 @@ import { prisma } from '@/lib/db'
 export async function acceptPendingInvites(userId: string, email: string): Promise<{ joined: number; claimed: number }> {
   const normalized = email.trim().toLowerCase()
   return prisma.$transaction(async (tx) => {
-    const user = await tx.user.findUnique({ where: { id: userId }, select: { emailVerified: true, email: true } })
-    if (!user || user.email !== normalized) return { joined: 0, claimed: 0 }
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { emailVerified: true, email: true, disabledAt: true } })
+    // D60: tài khoản bị khoá không tự vào dự án qua lời mời
+    if (!user || user.email !== normalized || user.disabledAt) return { joined: 0, claimed: 0 }
     const invites = await tx.projectInvite.findMany({ where: { email: normalized } })
     if (invites.length === 0) return { joined: 0, claimed: 0 }
 

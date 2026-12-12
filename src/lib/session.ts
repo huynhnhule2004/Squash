@@ -15,6 +15,8 @@ export async function currentUser() {
   const user = await getUserById(id)
   if (!user) return null
   if ((session.user.sv ?? 0) !== user.sessionVersion) return null
+  // D60: bị khoá → mọi request coi như chưa đăng nhập (khoá cũng tăng sessionVersion, đây là lớp chặn thứ hai)
+  if (user.disabledAt) return null
   return user
 }
 
@@ -25,6 +27,8 @@ export async function requireUser() {
   const user = await currentUser()
   // JWT còn hạn nhưng user không còn / sessionVersion lệch: phải xoá cookie, nếu không proxy lại đẩy /login → / (vòng lặp).
   if (!user) redirect('/api/session/expired')
+  // D60: super admin vừa đặt lại mật khẩu → phải đổi mật khẩu trước khi dùng app
+  if (user.mustChangePassword) redirect('/change-password')
   return user
 }
 
@@ -32,5 +36,6 @@ export async function requireUser() {
 export async function requireApiUser() {
   const user = await currentUser()
   if (!user) throw AppError.unauthorized()
+  if (user.mustChangePassword) throw new AppError('PASSWORD_CHANGE_REQUIRED', 'errors.passwordChangeRequired')
   return user
 }

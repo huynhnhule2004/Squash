@@ -22,20 +22,30 @@ export function Confirm({
   confirmLabel,
   onConfirm,
   destructive = true,
+  open: openProp,
+  onOpenChange,
 }: {
-  trigger: React.ReactNode
+  /** Bỏ trống khi mở bằng `open` có điều khiển */
+  trigger?: React.ReactNode
   title: string
   description?: string
   confirmLabel?: string
   onConfirm: () => Promise<void> | void
   destructive?: boolean
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const t = useTranslations('common')
   const [busy, setBusy] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [openState, setOpenState] = useState(false)
+  const open = openProp ?? openState
+  const setOpen = (o: boolean) => {
+    setOpenState(o)
+    onOpenChange?.(o)
+  }
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+      {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>

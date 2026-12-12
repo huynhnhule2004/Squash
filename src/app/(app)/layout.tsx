@@ -5,6 +5,8 @@ import { MobileSidebar } from '@/components/layout/mobile-sidebar'
 import { NotificationBell } from '@/components/layout/notification-bell'
 import { SidebarNav } from '@/components/layout/sidebar'
 import { UserMenu } from '@/components/layout/user-menu'
+import { isSuperadmin } from '@/lib/admin'
+import { hasPasswordLogin } from '@/lib/services/users'
 import { listMyProjects } from '@/lib/services/projects'
 import { requireUser } from '@/lib/session'
 
@@ -12,7 +14,7 @@ import { requireUser } from '@/lib/session'
 // Ô tìm toàn cục / Ctrl+K thuộc GĐ4.
 export default async function AppLayout({ children }: LayoutProps<'/'>) {
   const user = await requireUser()
-  const projects = await listMyProjects(user.id)
+  const [projects, hasPassword] = await Promise.all([listMyProjects(user.id), hasPasswordLogin(user.id)])
 
   return (
     <div className="flex min-h-dvh">
@@ -37,7 +39,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
           <div className="flex items-center gap-1.5">
             <JobsIndicator />
             <NotificationBell />
-            <UserMenu user={{ name: user.name, email: user.email, image: user.image }} />
+            <UserMenu user={{ name: user.name, email: user.email, image: user.image }} isAdmin={isSuperadmin(user)} hasPassword={hasPassword} />
           </div>
         </header>
         <main className="flex-1 px-4 py-5 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] sm:px-6">{children}</main>

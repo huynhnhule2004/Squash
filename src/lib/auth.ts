@@ -8,7 +8,7 @@ import type { Adapter } from 'next-auth/adapters'
 import { prisma } from '@/lib/db'
 import { authConfig } from '@/lib/auth.config'
 import { loginSchema } from '@/lib/validators/auth'
-import { authorizeWithPassword, getSessionVersion, onGoogleLinked } from '@/lib/services/users'
+import { authorizeWithPassword, getSessionVersion, isEmailDisabled, onGoogleLinked, touchLastLogin } from '@/lib/services/users'
 import { acceptPendingInvites } from '@/lib/services/invites'
 
 /** Quá số lần thử đăng nhập (D39) — code đi kèm lỗi để UI báo đúng thông điệp. */
@@ -80,9 +80,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       return token
     },
-    // D22: chỉ nhận Google khi email đã xác minh.
-    signIn({ account, profile }) {
-      if (account?.provider === 'google') return profile?.email_verified === true
+    // D22: chỉ nhận Google khi email đã xác minh. D60: tài khoản bị khoá → từ chối (AccessDenied).
+    async signIn({ account, profile }) {
+      if (account?.provider === 'google') {
+        if (profile?.email_verified !== true) return false
+        if (profile.email && (await isEmailDisabled(String(profile.email)))) return false
+      }
       return true
     },
   },
@@ -94,6 +97,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // D22 + D31: xử lý lời mời cho cả hai cách đăng nhập (Google → join, mật khẩu → chờ duyệt).
     async signIn({ user }) {
       if (user.id && user.email) await acceptPendingInvites(user.id, user.email)
+      if (user.id) await touchLastLogin(user.id)
     },
   },
 })

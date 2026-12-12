@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { UsersIcon } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/client/api'
@@ -48,6 +48,7 @@ export function MentionTextarea({
   const listId = useId()
   const [q, setQ] = useState<{ from: number; query: string } | null>(null)
   const [active, setActive] = useState(0)
+  const pendingCaret = useRef<number | null>(null)
 
   const users = q ? filterMembers(members, q.query, 6) : []
   const showAll = !!q && ('all'.startsWith(q.query.toLowerCase()) || /^t[aấ]t?( ?c[aả]?)?$/i.test(q.query))
@@ -70,12 +71,19 @@ export function MentionTextarea({
     const next = `${value.slice(0, q.from)}@${label} ${value.slice(caret)}`
     onChange(next)
     setQ(null)
-    const pos = q.from + label.length + 2
-    requestAnimationFrame(() => {
-      el.focus()
-      el.setSelectionRange(pos, pos)
-    })
+    // đặt con trỏ ngay sau khi React ghi value mới (useLayoutEffect) — không đợi khung hình sau:
+    // gõ tiếp nhanh trước requestAnimationFrame thì con trỏ bị kéo lùi, chữ chèn sai chỗ
+    pendingCaret.current = q.from + label.length + 2
+    el.focus()
   }
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    const pos = pendingCaret.current
+    if (!el || pos === null) return
+    pendingCaret.current = null
+    el.setSelectionRange(pos, pos)
+  }, [value])
 
   return (
     <div className="relative">

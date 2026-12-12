@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useFormatter, useTranslations } from 'next-intl'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ArrowLeftIcon, PencilIcon, PinIcon, PinOffIcon, Trash2Icon } from 'lucide-react'
 import { Confirm } from '@/components/common/confirm'
@@ -13,6 +13,7 @@ import { api, errorMessage } from '@/lib/client/api'
 import type { PostTypeValue } from '@/lib/validators/posts'
 import { Markdown } from './markdown'
 import { PostTypeBadge } from './post-type-badge'
+import { useCommentHash } from '@/components/knowledge/use-comment-hash'
 
 type Person = { id: string; name: string | null }
 export type PostDetailData = {
@@ -199,21 +200,7 @@ function PostComments({
   const sending = useRef(false)
   const members = useMentionMembers()
   // Mở từ thông báo (#c-<id>): cuộn tới bình luận + tô sáng (điều hướng client không kích hoạt :target)
-  const [focused, setFocused] = useState<string | null>(null)
-  useEffect(() => {
-    const go = () => {
-      const id = window.location.hash.startsWith('#c-') ? window.location.hash.slice(3) : null
-      if (!id) return
-      document.getElementById(`c-${id}`)?.scrollIntoView({ block: 'center' })
-      setFocused(id)
-    }
-    const timer = setTimeout(go, 0)
-    window.addEventListener('hashchange', go)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('hashchange', go)
-    }
-  }, [comments.length])
+  const focused = useCommentHash(comments.length)
 
   async function send() {
     if (!body.trim() || sending.current) return

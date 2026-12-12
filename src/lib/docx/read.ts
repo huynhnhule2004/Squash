@@ -122,7 +122,9 @@ export function groupBlocks(nodes: DocxNode[]): { labels: string[]; blocks: Bloc
   const labels: string[] = []
   const canon = new Map<string, string>() // lower → nhãn hiển thị đầu tiên
   const blocks: Block[] = []
-  const st: { cur: Block | null; last: string | null } = { cur: null, last: null }
+  // imgs: số ảnh đã gom từ lúc đặt trường cuối — "Evidence:" rỗng + ảnh coi như đã có giá trị
+  // multi: trường cuối bắt đầu rỗng ("- Steps :") → các dòng sau là giá trị nhiều dòng cho tới trường kế tiếp
+  const st: { cur: Block | null; last: string | null; imgs: number; multi: boolean } = { cur: null, last: null, imgs: 0, multi: false }
 
   const label = (raw: string) => {
     const shown = raw.replace(/\s+/g, ' ')
@@ -143,9 +145,15 @@ export function groupBlocks(nodes: DocxNode[]): { labels: string[]; blocks: Bloc
   }
   const setField = (rawLabel: string, value: string) => {
     const l = label(rawLabel)
-    const c = st.cur && !st.cur.fields.has(l) ? st.cur : start() // trường lặp lại = bug mới
+    // trường lặp lại = bug mới; trừ khi lần trước để trống ("- Device: " rồi "- Device: iPhone") → ghi đè
+    // Trường mở đầu bug (nhãn đầu tiên của file, vd "Bug ID") gặp lại khi bug hiện tại đã có trường → bug mới,
+    // kể cả khi bug trước quên dòng đó (nếu không, "Bug ID" của bug sau bị gán nhầm cho bug trước).
+    const opener = l === labels[0] && !!st.cur?.fields.size
+    const c = st.cur && !opener && (!st.cur.fields.has(l) || (st.cur.fields.get(l) === '' && st.last === l)) ? st.cur : start()
     c.fields.set(l, value)
     st.last = l
+    st.imgs = 0
+    st.multi = value === ''
   }
 
   for (const n of nodes) {
@@ -163,7 +171,10 @@ export function groupBlocks(nodes: DocxNode[]): { labels: string[]; blocks: Bloc
       continue
     }
     const text = n.text.trim()
-    if (n.images.length && st.cur) st.cur.images.push(...n.images) // ảnh trước bug đầu tiên (logo…) bị bỏ
+    if (n.images.length && st.cur) {
+      st.cur.images.push(...n.images) // ảnh trước bug đầu tiên (logo…) bị bỏ
+      st.imgs += n.images.length
+    }
     if (!text) continue
     const header = BUG_HEADER.exec(text)
     if (n.heading || header) {
@@ -173,10 +184,22 @@ export function groupBlocks(nodes: DocxNode[]): { labels: string[]; blocks: Bloc
     const f = fieldLine(text)
     // Đang ở giá trị nhiều dòng ("- Steps:" để trống rồi xuống dòng): dòng "X: y" không gạch đầu dòng chỉ là
     // trường mới nếu X là tên trường đã gặp — tránh "Lưu ý: …" trong phần mô tả thành một cột.
-    const bulleted = n.list || /^\s*[-•*–·▪●○◦]/.test(n.text)
-    const inMultiline = !!(st.cur && st.last && !(st.cur.fields.get(st.last) ?? '').includes('\n') && st.cur.fields.get(st.last) === '') ||
-      !!(st.cur && st.last && (st.cur.fields.get(st.last) ?? '').includes('\n'))
-    if (f && (bulleted || !inMultiline || canon.has(f.label.replace(/\s+/g, ' ').toLowerCase()))) {
+    // Gạch đầu dòng gõ tay ("- Steps :") là dấu hiệu trường mạnh; mục danh sách Word (1. 2. 3.) thường là
+    // các bước trong giá trị nhiều dòng ("Truy cập bài học: https://…", "Mở Màn 3: …") → chỉ là trường khi
+    // không đang ở giá trị nhiều dòng. Dòng thường "Nút 1: …" sau một trường đã có giá trị → nối vào giá trị.
+    const typedBullet = /^\s*[-•*–·▪●○◦]/.test(n.text)
+    const lastVal = st.cur && st.last ? (st.cur.fields.get(st.last) ?? '') : null
+    const inMultiline = lastVal !== null && st.multi && !(lastVal === '' && st.imgs)
+    const known = !!f && canon.has(f.label.replace(/\s+/g, ' ').toLowerCase())
+    const isField =
+      !!f &&
+      (known ||
+        typedBullet ||
+        lastVal === null ||
+        (n.list && !inMultiline) ||
+        (!n.list && f.value === '' && !inMultiline) ||
+        (!n.list && f.value === '' && lastVal !== '' && !/^\s*(\d+[.)]|[a-z][.)])/i.test(text)))
+    if (f && isField) {
       setField(f.label, f.value)
       continue
     }

@@ -5,7 +5,7 @@
 import { useFormatter, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { CheckIcon, ExternalLinkIcon, CircleDotIcon, LinkIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { Confirm } from '@/components/common/confirm'
@@ -22,6 +22,7 @@ import { buildValuesSchema } from '@/lib/fields/build-schema'
 import type { FieldLike, MemberLike, StatusLike } from '@/lib/fields/types'
 import { ActivityItem, type ActivityRow } from './activity-item'
 import { MentionMembersProvider, MentionTextarea, useMentionMembers, withMentions } from '@/components/knowledge/mention-textarea'
+import { useCommentHash } from '@/components/knowledge/use-comment-hash'
 
 export type IssueDetailData = {
   project: { key: string; name: string; archived: boolean }
@@ -502,21 +503,7 @@ function Comments({ data, readOnly, onChanged }: { data: IssueDetailData; readOn
   const base = `/api/projects/${data.project.key}/issues/${data.issue.number}/comments`
   const members = useMentionMembers()
   // D53: mở từ thông báo (#c-<id>) → cuộn tới bình luận + tô sáng
-  const [focused, setFocused] = useState<string | null>(null)
-  useEffect(() => {
-    const go = () => {
-      const id = window.location.hash.startsWith('#c-') ? window.location.hash.slice(3) : null
-      if (!id) return
-      document.getElementById(`c-${id}`)?.scrollIntoView({ block: 'center' })
-      setFocused(id)
-    }
-    const timer = setTimeout(go, 0)
-    window.addEventListener('hashchange', go)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('hashchange', go)
-    }
-  }, [data.comments.length])
+  const focused = useCommentHash(data.comments.length)
 
   async function saveEdit(id: string) {
     if (!editBody.trim() || sending.current) return

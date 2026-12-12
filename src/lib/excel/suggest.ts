@@ -140,5 +140,13 @@ export function suggestOption(raw: string, options: string[]): string | undefine
     const hit = byNorm.get(c)
     if (hit) return hit
   }
+  // File mẫu chép nguyên quy trình "New → Open → … → Closed" / "New /" vào ô → giá trị đang chọn là đoạn đầu (D55)
+  const first = raw.split(/→|->|=>|⇒|\/|>|\|/)[0]
+  if (first && first.trim() !== raw.trim()) {
+    for (const c of headerCandidates(first)) {
+      const hit = byNorm.get(c)
+      if (hit) return hit
+    }
+  }
   return undefined
 }

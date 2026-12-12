@@ -5,6 +5,7 @@ import { AppError } from '@/lib/errors'
 import { buildValuesSchema, mergeValues } from '@/lib/fields/build-schema'
 import { fieldDef, type FormatCtx } from '@/lib/fields/registry'
 import type { FieldLike, IssueValues } from '@/lib/fields/types'
+import { markIssueNotificationsRead } from './notifications'
 import { requireMember, type Actor } from '@/lib/permissions'
 import { buildSearchText } from '@/lib/search/search-text'
 import type { BulkUpdateInput, CreateIssueInput, UpdateIssueInput } from '@/lib/validators/issues'
@@ -138,6 +139,7 @@ async function findIssue(projectId: string, number: number, opts: { includeDelet
 export async function getIssue(actor: Actor, key: string, number: number) {
   const { project, role } = await requireMember(actor, key)
   const issue = await findIssue(project.id, number)
+  await markIssueNotificationsRead(actor.id, issue.id) // D53: mở bug = đã đọc thông báo tag của bug
   const [refs, attachments, comments, activities, reporter, assignee] = await Promise.all([
     projectRefs(project.id),
     prisma.attachment.findMany({

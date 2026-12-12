@@ -617,6 +617,8 @@
     "loading": "Đang tải…",
     "error": "Không tải được thông báo",
     "mentionPost": "{name} đã nhắc bạn trong bài “{title}”",
-    "mentionComment": "{name} đã nhắc bạn trong bình luận ở bài “{title}”"
+    "mentionComment": "{name} đã nhắc bạn trong bình luận ở bài “{title}”",
+    "mentionIssueComment": "{name} đã nhắc bạn trong bình luận ở bug {title}",
+    "mentionIssue": "{name} đã nhắc bạn ở bug {title}"
   }
 }

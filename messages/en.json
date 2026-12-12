@@ -617,6 +617,8 @@
     "loading": "Loading…",
     "error": "Could not load notifications",
     "mentionPost": "{name} mentioned you in “{title}”",
-    "mentionComment": "{name} mentioned you in a comment on “{title}”"
+    "mentionComment": "{name} mentioned you in a comment on “{title}”",
+    "mentionIssueComment": "{name} mentioned you in a comment on {title}",
+    "mentionIssue": "{name} mentioned you on {title}"
   }
 }

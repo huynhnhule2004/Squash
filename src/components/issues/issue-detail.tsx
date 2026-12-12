@@ -5,7 +5,7 @@
 import { useFormatter, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { CheckIcon, ExternalLinkIcon, CircleDotIcon, LinkIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { Confirm } from '@/components/common/confirm'
@@ -17,11 +17,11 @@ import { StatusSelect } from '@/components/fields/status-select'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { ApiError, api, errorMessage } from '@/lib/client/api'
 import { buildValuesSchema } from '@/lib/fields/build-schema'
 import type { FieldLike, MemberLike, StatusLike } from '@/lib/fields/types'
 import { ActivityItem, type ActivityRow } from './activity-item'
+import { MentionMembersProvider, MentionTextarea, useMentionMembers, withMentions } from '@/components/knowledge/mention-textarea'
 
 export type IssueDetailData = {
   project: { key: string; name: string; archived: boolean }
@@ -223,7 +223,9 @@ export function IssueDetail({
         </aside>
       </div>
 
-      <Comments data={data} readOnly={readOnly} onChanged={refresh} />
+      <MentionMembersProvider projectKey={data.project.key}>
+        <Comments data={data} readOnly={readOnly} onChanged={refresh} />
+      </MentionMembersProvider>
 
       <section className="grid gap-2">
         <h2 className="font-medium">{t('history')}</h2>
@@ -498,6 +500,23 @@ function Comments({ data, readOnly, onChanged }: { data: IssueDetailData; readOn
   // chặn gửi 2 lần (Ctrl+Enter nhấn nhanh) — state `busy` chưa kịp cập nhật giữa 2 lần nhấn
   const sending = useRef(false)
   const base = `/api/projects/${data.project.key}/issues/${data.issue.number}/comments`
+  const members = useMentionMembers()
+  // D53: mở từ thông báo (#c-<id>) → cuộn tới bình luận + tô sáng
+  const [focused, setFocused] = useState<string | null>(null)
+  useEffect(() => {
+    const go = () => {
+      const id = window.location.hash.startsWith('#c-') ? window.location.hash.slice(3) : null
+      if (!id) return
+      document.getElementById(`c-${id}`)?.scrollIntoView({ block: 'center' })
+      setFocused(id)
+    }
+    const timer = setTimeout(go, 0)
+    window.addEventListener('hashchange', go)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('hashchange', go)
+    }
+  }, [data.comments.length])
 
   async function saveEdit(id: string) {
     if (!editBody.trim() || sending.current) return
@@ -542,7 +561,12 @@ function Comments({ data, readOnly, onChanged }: { data: IssueDetailData; readOn
             const canDelete = mine || data.role === 'OWNER'
             const edited = new Date(c.updatedAt).getTime() - new Date(c.createdAt).getTime() > 1000
             return (
-              <li key={c.id} className="grid gap-1 rounded-lg border bg-card p-3">
+              <li
+                key={c.id}
+                id={`c-${c.id}`}
+                data-focused={focused === c.id || undefined}
+                className="grid scroll-mt-20 gap-1 rounded-lg border bg-card p-3 data-[focused]:ring-2 data-[focused]:ring-primary"
+              >
                 <div className="flex items-center gap-2 text-sm">
                   <span className="font-medium">{c.author.name}</span>
                   <span className="text-xs text-muted-foreground">
@@ -590,9 +614,9 @@ function Comments({ data, readOnly, onChanged }: { data: IssueDetailData; readOn
                 </div>
                 {editingId === c.id ? (
                   <div className="grid gap-2">
-                    <Textarea
+                    <MentionTextarea
                       value={editBody}
-                      onChange={(e) => setEditBody(e.target.value)}
+                      onChange={setEditBody}
                       rows={3}
                       aria-label={t('editComment')}
                       autoFocus
@@ -614,7 +638,7 @@ function Comments({ data, readOnly, onChanged }: { data: IssueDetailData; readOn
                     </div>
                   </div>
                 ) : (
-                  <p className="text-sm whitespace-pre-wrap break-words">{c.body}</p>
+                  <p className="text-sm whitespace-pre-wrap break-words">{withMentions(c.body, members)}</p>
                 )}
               </li>
             )
@@ -623,12 +647,12 @@ function Comments({ data, readOnly, onChanged }: { data: IssueDetailData; readOn
       )}
       {!readOnly && (
         <div className="grid gap-2">
-          <Textarea
+          <MentionTextarea
             value={body}
             rows={3}
             placeholder={t('commentPlaceholder')}
             aria-label={t('comments')}
-            onChange={(e) => setBody(e.target.value)}
+            onChange={setBody}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault()

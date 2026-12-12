@@ -20,7 +20,12 @@ async function membersOf(tx: Tx, projectId: string) {
  */
 export async function notifyMentions(
   tx: Tx,
-  input: { projectId: string; actorId: string; postId: string; commentId?: string | null; text: string; previousText?: string },
+  input: {
+    projectId: string
+    actorId: string
+    text: string
+    previousText?: string
+  } & ({ postId: string; commentId?: string | null } | { issueId: string; issueCommentId?: string | null }),
 ) {
   const members = await membersOf(tx, input.projectId)
   const now = new Set(mentionedUserIds(input.text, members))
@@ -33,16 +38,21 @@ export async function notifyMentions(
       projectId: input.projectId,
       actorId: input.actorId,
       type: 'MENTION' as const,
-      postId: input.postId,
-      commentId: input.commentId ?? null,
+      ...('postId' in input
+        ? { postId: input.postId, commentId: input.commentId ?? null }
+        : { issueId: input.issueId, issueCommentId: input.issueCommentId ?? null }),
     })),
   })
   return targets.length
 }
 
-/** Chỉ dự án mình còn là thành viên, bài chưa xoá. */
+/** Chỉ dự án mình còn là thành viên; bài / bug chưa xoá. */
 function visibleWhere(actor: Actor): Prisma.NotificationWhereInput {
-  return { userId: actor.id, post: { deletedAt: null }, project: { members: { some: { userId: actor.id } } } }
+  return {
+    userId: actor.id,
+    project: { members: { some: { userId: actor.id } } },
+    OR: [{ post: { deletedAt: null } }, { issue: { deletedAt: null } }],
+  }
 }
 
 export async function listNotifications(actor: Actor, limit = 30) {
@@ -56,25 +66,34 @@ export async function listNotifications(actor: Actor, limit = 30) {
       createdAt: true,
       readAt: true,
       commentId: true,
+      issueCommentId: true,
       actor: { select: { id: true, name: true, image: true } },
       project: { select: { key: true, name: true } },
       post: { select: { id: true, title: true } },
+      issue: { select: { number: true, title: true } },
     },
   })
   const unread = await prisma.notification.count({ where: { ...visibleWhere(actor), readAt: null } })
   return {
     unread,
-    items: rows.map((n) => ({
-      id: n.id,
-      type: n.type,
-      createdAt: n.createdAt.toISOString(),
-      read: !!n.readAt,
-      inComment: !!n.commentId,
-      actor: n.actor,
-      project: n.project,
-      post: n.post,
-      href: `/p/${n.project.key}/knowledge/${n.post.id}${n.commentId ? `#c-${n.commentId}` : ''}`,
-    })),
+    items: rows.map((n) => {
+      const base = { id: n.id, type: n.type, createdAt: n.createdAt.toISOString(), read: !!n.readAt, actor: n.actor, project: n.project }
+      if (n.issue)
+        return {
+          ...base,
+          target: 'issue' as const,
+          inComment: !!n.issueCommentId,
+          title: `${n.project.key}-${n.issue.number} ${n.issue.title}`,
+          href: `/p/${n.project.key}/${n.issue.number}${n.issueCommentId ? `#c-${n.issueCommentId}` : ''}`,
+        }
+      return {
+        ...base,
+        target: 'post' as const,
+        inComment: !!n.commentId,
+        title: n.post?.title ?? '',
+        href: `/p/${n.project.key}/knowledge/${n.post?.id}${n.commentId ? `#c-${n.commentId}` : ''}`,
+      }
+    }),
   }
 }
 
@@ -92,4 +111,9 @@ export async function markAllNotificationsRead(actor: Actor) {
 /** Mở bài → mọi thông báo của bài đó (cho mình) coi như đã đọc. */
 export async function markPostNotificationsRead(actorId: string, postId: string) {
   await prisma.notification.updateMany({ where: { userId: actorId, postId, readAt: null }, data: { readAt: new Date() } })
+}
+
+/** Mở bug → mọi thông báo của bug đó (cho mình) coi như đã đọc. */
+export async function markIssueNotificationsRead(actorId: string, issueId: string) {
+  await prisma.notification.updateMany({ where: { userId: actorId, issueId, readAt: null }, data: { readAt: new Date() } })
 }

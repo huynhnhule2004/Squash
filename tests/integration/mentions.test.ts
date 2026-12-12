@@ -1,5 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/lib/db'
+import * as comments from '@/lib/services/comments'
+import * as issues from '@/lib/services/issues'
 import * as notifications from '@/lib/services/notifications'
 import * as posts from '@/lib/services/posts'
 import { addMember, makeProject, makeUser, resetDb } from './helpers'
@@ -34,7 +36,8 @@ describe('tag tên (D52)', () => {
       inComment: false,
       actor: { name: 'Chủ Dự Án' },
       project: { key: 'OVF' },
-      post: { id, title: 'Hỏi về API đăng nhập' },
+      target: 'post',
+      title: 'Hỏi về API đăng nhập',
       href: `/p/OVF/knowledge/${id}`,
     })
     await posts.getPost(nhu, 'OVF', id)
@@ -99,5 +102,32 @@ describe('tag tên (D52)', () => {
     const { owner, outsider } = await setup()
     expect((await posts.mentionableMembers(owner, 'OVF')).map((m) => m.name)).toEqual(['Chủ Dự Án', 'Huỳnh Như', 'Nam'])
     await expect(posts.mentionableMembers(outsider, 'OVF')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('D53: bình luận bug tag @Tên / @all → thông báo trỏ tới bug + bình luận; mở bug → đã đọc; sửa chỉ báo người mới', async () => {
+    const { owner, nhu, nam, outsider } = await setup()
+    await issues.createIssue(owner, 'OVF', { title: 'Nút Đăng ký tràn chữ', values: {} })
+    const c = await comments.addComment(nam, 'OVF', 1, '@Huỳnh Như fix giúp, cc @nguoi ngoai')
+    expect(await unread(nhu)).toBe(1)
+    expect(await unread(owner)).toBe(0)
+    expect(await unread(outsider)).toBe(0)
+    expect((await notifications.listNotifications(nhu)).items[0]).toMatchObject({
+      target: 'issue',
+      inComment: true,
+      title: 'OVF-1 Nút Đăng ký tràn chữ',
+      actor: { name: 'Nam' },
+      href: `/p/OVF/1#c-${c.id}`,
+    })
+    await issues.getIssue(nhu, 'OVF', 1)
+    expect(await unread(nhu)).toBe(0)
+
+    await comments.editComment(nam, 'OVF', 1, c.id, '@Huỳnh Như fix giúp, cc @all')
+    expect(await unread(nhu)).toBe(0) // đã được tag trước đó
+    expect(await unread(owner)).toBe(1)
+    expect(await unread(nam)).toBe(0)
+
+    // bug bị xoá → thông báo của bug không còn hiện
+    await issues.deleteIssue(owner, 'OVF', 1)
+    expect((await notifications.listNotifications(owner)).items).toEqual([])
   })
 })

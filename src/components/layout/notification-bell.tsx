@@ -14,9 +14,10 @@ type Item = {
   createdAt: string
   read: boolean
   inComment: boolean
+  target: 'post' | 'issue'
+  title: string
   actor: { name: string | null }
   project: { key: string; name: string }
-  post: { title: string }
   href: string
 }
 
@@ -118,7 +119,10 @@ export function NotificationBell() {
                     <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-primary')} aria-hidden />
                     <span className="grid min-w-0 gap-0.5">
                       <span className="break-words">
-                        {t(n.inComment ? 'mentionComment' : 'mentionPost', { name: n.actor.name ?? '—', title: n.post.title })}
+                        {t(n.target === 'issue' ? (n.inComment ? 'mentionIssueComment' : 'mentionIssue') : n.inComment ? 'mentionComment' : 'mentionPost', {
+                          name: n.actor.name ?? '—',
+                          title: n.title,
+                        })}
                       </span>
                       <span className="truncate text-xs text-muted-foreground">
                         {n.project.name} · {format.relativeTime(new Date(n.createdAt))}

@@ -2,6 +2,7 @@ import 'server-only'
 import { prisma } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { requireMember, type Actor } from '@/lib/permissions'
+import { notifyMentions } from './notifications'
 
 async function issueOf(projectId: string, number: number) {
   const issue = await prisma.issue.findUnique({
@@ -22,6 +23,8 @@ export async function addComment(actor: Actor, key: string, number: number, body
       select: { id: true, body: true, createdAt: true, updatedAt: true, author: { select: { id: true, name: true, image: true } } },
     })
     await tx.activity.create({ data: { issueId: issue.id, actorId: actor.id, type: 'COMMENTED', data: { commentId: c.id } } })
+    // D53: tag @Tên / @all trong bình luận bug → thông báo
+    await notifyMentions(tx, { projectId: project.id, actorId: actor.id, issueId: issue.id, issueCommentId: c.id, text: body })
     return c
   })
 }
@@ -33,7 +36,18 @@ export async function editComment(actor: Actor, key: string, number: number, com
   const c = await prisma.comment.findFirst({ where: { id: commentId, issueId: issue.id, deletedAt: null } })
   if (!c) throw AppError.notFound()
   if (c.authorId !== actor.id) throw AppError.forbidden()
-  return prisma.comment.update({ where: { id: c.id }, data: { body }, select: { id: true, body: true, updatedAt: true } })
+  return prisma.$transaction(async (tx) => {
+    const r = await tx.comment.update({ where: { id: c.id }, data: { body }, select: { id: true, body: true, updatedAt: true } })
+    await notifyMentions(tx, {
+      projectId: project.id,
+      actorId: actor.id,
+      issueId: issue.id,
+      issueCommentId: c.id,
+      text: body,
+      previousText: c.body,
+    })
+    return r
+  })
 }
 
 /** Xoá mềm comment — Owner hoặc người tạo (PROGRESS GĐ3). */

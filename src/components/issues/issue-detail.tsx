@@ -68,7 +68,15 @@ export type IssueDetailData = {
   statuses: StatusLike[]
   members: MemberLike[]
   attachments: (UploadedFile & { fieldKey: string | null })[]
-  comments: { id: string; body: string; createdAt: string; updatedAt: string; author: { id: string; name: string } }[]
+  comments: {
+    id: string
+    body: string
+    createdAt: string
+    updatedAt: string
+    author: { id: string; name: string } | null
+    /** D59: bình luận đồng bộ từ GitHub */
+    github?: { login: string; url: string | null } | null
+  }[]
   activities: ActivityRow[]
 }
 
@@ -776,8 +784,11 @@ function Comments({ data, readOnly, onChanged }: { data: IssueDetailData; readOn
       ) : (
         <ul className="grid gap-3">
           {data.comments.map((c) => {
-            const mine = c.author.id === data.currentUserId
+            const mine = !!c.author && c.author.id === data.currentUserId
             const canDelete = mine || data.role === 'OWNER'
+            // D59: bình luận từ GitHub — tên GitHub, link về comment gốc; không sửa được ở Squash
+            const ghLogin = c.github?.login
+            const name = c.author?.name ?? ghLogin ?? '?'
             const edited = new Date(c.updatedAt).getTime() - new Date(c.createdAt).getTime() > 1000
             return (
               <li
@@ -786,10 +797,21 @@ function Comments({ data, readOnly, onChanged }: { data: IssueDetailData; readOn
                 data-focused={focused === c.id || undefined}
                 className="flex scroll-mt-20 gap-3 rounded-lg p-2 data-[focused]:bg-accent data-[focused]:ring-2 data-[focused]:ring-primary"
               >
-                <MemberAvatar id={c.author.id} name={c.author.name} className="mt-0.5 size-7 text-[11px]" />
+                <MemberAvatar id={c.author?.id ?? `github:${ghLogin}`} name={name} className="mt-0.5 size-7 text-[11px]" />
                 <div className="grid min-w-0 flex-1 gap-1">
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className="font-medium">{c.author.name}</span>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                    <span className="font-medium">{name}</span>
+                    {ghLogin && (
+                      <span className="inline-flex items-center gap-1 rounded border px-1.5 py-px text-[11px] text-muted-foreground">
+                        {c.github?.url && /^https:\/\/github\.com\//.test(c.github.url) ? (
+                          <a href={c.github.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                            {tAll('github.fromGithub')}
+                          </a>
+                        ) : (
+                          tAll('github.fromGithub')
+                        )}
+                      </span>
+                    )}
                     <span className="text-xs text-muted-foreground">
                       {format.relativeTime(new Date(c.createdAt))}
                       {edited && ` · ${t('edited')}`}

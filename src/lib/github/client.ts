@@ -1,10 +1,18 @@
 import 'server-only'
 
-// D47: gọi GitHub REST API bằng fetch (không thêm thư viện). Chỉ dùng endpoint Issues + đọc repo.
+// D47 + D59: gọi GitHub REST API bằng fetch (không thêm thư viện).
 const API = 'https://api.github.com'
 const TIMEOUT_MS = 10_000
 
-export type GithubErrorReason = 'BAD_TOKEN' | 'NO_ACCESS' | 'NOT_FOUND' | 'ISSUES_DISABLED' | 'RATE_LIMITED' | 'NETWORK' | 'UNKNOWN'
+export type GithubErrorReason =
+  | 'BAD_TOKEN'
+  | 'NO_ACCESS'
+  | 'NOT_FOUND'
+  | 'ISSUES_DISABLED'
+  | 'RATE_LIMITED'
+  | 'NETWORK'
+  | 'NOT_INSTALLED'
+  | 'UNKNOWN'
 
 export class GithubError extends Error {
   constructor(
@@ -16,10 +24,10 @@ export class GithubError extends Error {
   }
 }
 
-async function gh<T>(token: string, method: string, path: string, body?: unknown): Promise<T> {
+export async function gh<T>(token: string, method: string, path: string, body?: unknown): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`${API}${path}`, {
+    res = await fetch(path.startsWith('https://') ? path : `${API}${path}`, {
       method,
       headers: {
         Accept: 'application/vnd.github+json',
@@ -35,7 +43,7 @@ async function gh<T>(token: string, method: string, path: string, body?: unknown
   } catch {
     throw new GithubError('NETWORK')
   }
-  if (res.ok) return (await res.json()) as T
+  if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T
   const s = res.status
   if (s === 401) throw new GithubError('BAD_TOKEN', s)
   if ((s === 403 || s === 429) && res.headers.get('x-ratelimit-remaining') === '0') throw new GithubError('RATE_LIMITED', s)
@@ -45,15 +53,7 @@ async function gh<T>(token: string, method: string, path: string, body?: unknown
   throw new GithubError('UNKNOWN', s)
 }
 
-type RepoResponse = { full_name: string; has_issues: boolean; permissions?: { push?: boolean; triage?: boolean } }
 type IssueResponse = { number: number; html_url: string }
-
-/** Kiểm tra token đọc được repo và repo bật Issues. Trả tên chuẩn "owner/repo". */
-export async function verifyRepo(token: string, repo: string): Promise<string> {
-  const r = await gh<RepoResponse>(token, 'GET', `/repos/${repo}`)
-  if (!r.has_issues) throw new GithubError('ISSUES_DISABLED')
-  return r.full_name
-}
 
 export async function createGithubIssue(token: string, repo: string, input: { title: string; body: string }) {
   const r = await gh<IssueResponse>(token, 'POST', `/repos/${repo}/issues`, input)

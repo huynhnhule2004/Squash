@@ -73,10 +73,11 @@ model Project {
   archivedAt       DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @default(now()) @updatedAt
-  // D47: tích hợp GitHub Issues — token mã hoá AES-256-GCM (lib/github/crypto), không trả về client
-  githubRepo       String? // "owner/repo"
-  githubTokenEnc   String?
-  githubTokenLast4 String?
+  // D47 + D59: GitHub Issues qua GitHub App — lưu bản cài (installation) + repo đã chọn, không lưu token
+  githubInstallationId String? // id bản cài GitHub App (số, lưu chuỗi)
+  githubAccount        String? // tài khoản / tổ chức đã cài app
+  githubRepo           String? // "owner/repo" — cập nhật khi repo đổi tên
+  githubRepoId         String? // id repo (không đổi khi đổi tên) — webhook khớp theo id này
 
   members       ProjectMember[]
   invites       ProjectInvite[]
@@ -200,6 +201,7 @@ model Issue {
   importBatchId     String? // D1
   githubIssueNumber Int? // D47
   githubIssueUrl    String?
+  githubRepoId      String? // D59: repo chứa issue (null = tạo thời D47, khớp theo URL)
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   deletedAt         DateTime?
@@ -220,6 +222,7 @@ model Issue {
   @@index([projectId, assigneeId])
   @@index([projectId, reporterId])
   @@index([projectId, importBatchId])
+  @@index([projectId, githubIssueNumber])
   // Tạo ở migration search_indexes (cần extension pg_trgm). Khai báo ở đây để
   // `prisma migrate dev` không sinh lệnh DROP hai index này.
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Issue_searchText_trgm_idx")
@@ -252,14 +255,18 @@ model Attachment {
 model Comment {
   id        String    @id @default(cuid())
   issueId   String
-  authorId  String
+  authorId  String? // null = bình luận từ GitHub (D59)
   body      String
   createdAt DateTime  @default(now())
   updatedAt DateTime  @default(now()) @updatedAt
   deletedAt DateTime? // xoá mềm (PROGRESS GĐ3)
+  // D59: bình luận đồng bộ từ GitHub (chỉ một chiều GitHub → Squash)
+  githubCommentId String? @unique
+  githubAuthor    String? // login GitHub
+  githubUrl       String?
 
   issue         Issue          @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  author        User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  author        User?          @relation(fields: [authorId], references: [id], onDelete: Restrict)
   notifications Notification[]
 
   @@index([issueId, createdAt])
@@ -268,13 +275,13 @@ model Comment {
 model Activity {
   id        String   @id @default(cuid())
   issueId   String
-  actorId   String
+  actorId   String? // null = sự kiện từ GitHub (D59), tên người làm ở data.githubUser
   type      String // CREATED | FIELD_CHANGED | STATUS_CHANGED | ASSIGNED | COMMENTED | IMPORTED
   data      Json
   createdAt DateTime @default(now())
 
   issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  actor User  @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
 
   @@index([issueId, createdAt])
 }
@@ -440,4 +447,13 @@ model Notification {
   @@index([userId, readAt, createdAt])
   @@index([postId])
   @@index([issueId])
+}
+
+// D59 — chống xử lý trùng webhook GitHub (X-GitHub-Delivery); dọn sau 30 ngày (scripts/cleanup)
+model GithubDelivery {
+  id        String   @id // GUID từ header X-GitHub-Delivery
+  event     String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

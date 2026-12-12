@@ -8,7 +8,8 @@ export async function register() {
     const { cleanupOrphanAttachments } = await import('@/lib/services/attachments')
     const { cleanupImportFiles } = await import('@/lib/services/import')
     const { cleanupJobs } = await import('@/lib/services/jobs')
-    await Promise.all([cleanupOrphanAttachments(), cleanupImportFiles(), cleanupJobs()])
+    const { cleanupGithubDeliveries } = await import('@/lib/services/github-webhook')
+    await Promise.all([cleanupOrphanAttachments(), cleanupImportFiles(), cleanupJobs(), cleanupGithubDeliveries()])
   } catch (e) {
     console.error('[squash] cleanup lúc khởi động lỗi (bỏ qua):', e)
   }

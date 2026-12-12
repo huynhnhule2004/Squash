@@ -18,7 +18,8 @@ export const proxy = auth((req) => {
   }
   if (loggedIn) return NextResponse.next()
 
-  if (pathname.startsWith('/api/')) {
+  // D59: GitHub chuyển trình duyệt về callback — chưa đăng nhập thì về /login rồi quay lại (không trả JSON)
+  if (pathname.startsWith('/api/') && pathname !== '/api/github/callback') {
     // D25: message theo ngôn ngữ (proxy không nạp next-intl — dùng cookie / Accept-Language).
     const locale =
       req.cookies.get(LOCALE_COOKIE)?.value ?? localeFromAcceptLanguage(req.headers.get('accept-language'))
@@ -31,7 +32,7 @@ export const proxy = auth((req) => {
 })
 
 export const config = {
-  // Bỏ qua đúng route Auth.js (/api/auth/...) và asset Next. Không loại theo đuôi file:
+  // Bỏ qua đúng route Auth.js (/api/auth/...), webhook GitHub (D59 — xác thực bằng chữ ký) và asset Next. Không loại theo đuôi file:
   // /api/files/<id>.png sau này vẫn phải qua kiểm tra đăng nhập.
-  matcher: ['/((?!api/auth/|_next/static|_next/image|favicon\\.ico$).*)'],
+  matcher: ['/((?!api/auth/|api/github/webhook$|_next/static|_next/image|favicon\\.ico$).*)'],
 }

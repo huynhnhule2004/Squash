@@ -1,15 +1,18 @@
+import { cookies } from 'next/headers'
 import { handler } from '@/lib/api'
 import * as github from '@/lib/services/github'
-import { githubConnectInput } from '@/lib/validators/github'
+import { githubRepoInput } from '@/lib/validators/github'
 
 type P = { key: string }
 
-/** D47 — cài đặt GitHub của dự án (chỉ Owner). Không bao giờ trả token. */
-export const GET = handler<P>(async ({ user, params }) => github.getGithubSettings(user, params.key))
+/** D59 — cài đặt GitHub của dự án (chỉ Owner). */
+export const GET = handler<P>(async ({ user, params }) =>
+  github.getGithubSettings(user, params.key, (await cookies()).get(github.GITHUB_ALLOWED_COOKIE)?.value),
+)
 
-/** PUT { repo, token } — gọi thử GitHub trước khi lưu. */
+/** PUT { installationId, repoId } — chọn repo của bản cài đã xác minh trên GitHub. */
 export const PUT = handler<P>(async ({ user, params, json }) =>
-  github.connectGithub(user, params.key, githubConnectInput.parse(await json())),
+  github.connectGithubRepo(user, params.key, githubRepoInput.parse(await json()), (await cookies()).get(github.GITHUB_ALLOWED_COOKIE)?.value),
 )
 
 export const DELETE = handler<P>(async ({ user, params }) => {

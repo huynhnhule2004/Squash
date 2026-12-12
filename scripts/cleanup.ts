@@ -5,11 +5,13 @@ import { prisma } from '../src/lib/db'
 import { cleanupOrphanAttachments } from '../src/lib/services/attachments'
 import { cleanupImportFiles } from '../src/lib/services/import'
 import { cleanupJobs } from '../src/lib/services/jobs'
+import { cleanupGithubDeliveries } from '../src/lib/services/github-webhook'
 
 async function main() {
   const att = await cleanupOrphanAttachments()
   await cleanupImportFiles()
   await cleanupJobs()
+  await cleanupGithubDeliveries()
   console.log(`cleanup OK: xoá ${att} ảnh mồ côi; file import quá hạn đã dọn`)
 }
 

@@ -50,6 +50,20 @@ Trước khi dùng thật, đổi `AUTH_SECRET` trong `.env` bằng giá trị n
 
 Đăng nhập Google bằng email đã có tài khoản mật khẩu → gộp vào cùng tài khoản. Nếu tài khoản mật khẩu đó chưa xác minh email, mật khẩu cũ bị vô hiệu hoá (D32).
 
+## Kết nối GitHub (tuỳ chọn — D59)
+Squash dùng một **GitHub App** của riêng bạn: Owner bấm "Kết nối GitHub" trong Cài đặt dự án → GitHub, chọn repo, rồi tạo issue từ bug; đóng / mở lại và bình luận trên GitHub tự về Squash.
+
+1. GitHub → Settings → Developer settings → **GitHub Apps → New GitHub App**.
+   - **Homepage URL**: địa chỉ Squash (vd `http://localhost:3000`).
+   - **Callback URL**: `<AUTH_URL>/api/github/callback`, tick **Request user authorization (OAuth) during installation**.
+   - **Webhook**: bật, URL `<URL công khai>/api/github/webhook`, **Secret** = chuỗi ngẫu nhiên (`openssl rand -hex 32`). Chạy local thì GitHub không gọi được `localhost` → dùng đường hầm, vd `npx smee-client -u https://smee.io/<kênh> -t http://localhost:3000/api/github/webhook` và điền URL smee.
+   - **Permissions → Repository**: Issues = Read and write, Metadata = Read-only.
+   - **Subscribe to events**: Issues, Issue comment, Repository.
+   - **Where can this GitHub App be installed?**: Only on this account (hoặc Any account nếu team dùng nhiều tổ chức).
+2. Sau khi tạo: ghi **App ID**, **Client ID**, tạo **Client secret**, tải **private key** (.pem — để ngoài thư mục repo), slug là phần cuối của `https://github.com/apps/<slug>`.
+3. Điền vào `.env` (không commit): `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_WEBHOOK_SECRET`, `GITHUB_APP_PRIVATE_KEY_PATH` → khởi động lại `npm run dev`.
+4. Trong Squash: Cài đặt dự án → **GitHub** → **Kết nối GitHub** → chọn tài khoản + repo trên GitHub → quay về chọn repo trong danh sách.
+
 ## Lệnh hay dùng
 
 ```bash

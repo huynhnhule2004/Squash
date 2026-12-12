@@ -8,6 +8,8 @@ export type ActivityRow = {
   data: Record<string, unknown>
   createdAt: string | Date
   actor: { id: string; name: string }
+  /** D59: sự kiện từ GitHub (actor.name = tên GitHub) */
+  fromGithub?: boolean
 }
 
 const str = (v: unknown) => (v === null || v === undefined || v === '' ? null : String(v))
@@ -80,6 +82,7 @@ export function ActivityItem({ a }: { a: ActivityRow }) {
       <span className="absolute top-[7px] -left-4 size-[7px] rounded-full bg-muted-foreground/50 ring-2 ring-background" aria-hidden />
       <div className="min-w-0">
         <span className="break-words">{text}</span>{' '}
+        {a.fromGithub && <span className="rounded border px-1 py-px text-[11px] text-muted-foreground">{t('viaGithub')}</span>}{' '}
         <time dateTime={at.toISOString()} title={format.dateTime(at, 'dateTime')} className="text-xs text-muted-foreground">
           · {format.relativeTime(at)}
         </time>

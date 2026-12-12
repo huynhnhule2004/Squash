@@ -1,46 +1,69 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { createHmac } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
 import { buildGithubIssueBody, githubIssueTitle } from '@/lib/github/body'
-import { decryptToken, encryptToken, githubCryptoReady } from '@/lib/github/crypto'
+import { signToken, verifyToken, verifyWebhookSignature } from '@/lib/github/signing'
 import type { FieldLike } from '@/lib/fields/types'
-import { githubConnectInput, githubRepoSchema } from '@/lib/validators/github'
+import { githubRepoInput } from '@/lib/validators/github'
+import { targetStatus } from '@/lib/github/target-status'
 
-const KEY = 'k'.repeat(40)
-afterEach(() => {
-  delete process.env.GITHUB_TOKEN_KEY
-})
-
-describe('github crypto (D47)', () => {
-  it('mã hoá → giải mã đúng, mỗi lần IV khác nhau', () => {
-    process.env.GITHUB_TOKEN_KEY = KEY
-    const a = encryptToken('github_pat_ABC123')
-    const b = encryptToken('github_pat_ABC123')
-    expect(a).not.toBe(b)
-    expect(a).not.toContain('ABC123')
-    expect(decryptToken(a)).toBe('github_pat_ABC123')
+describe('signToken / verifyToken (D59)', () => {
+  const S = 's'.repeat(40)
+  it('ký → đọc lại đúng dữ liệu', () => {
+    const t = signToken(S, { k: 'OVF', u: 'u1' }, 60)
+    expect(verifyToken<{ k: string; u: string }>(S, t)).toMatchObject({ k: 'OVF', u: 'u1' })
   })
-  it('sai khoá / dữ liệu hỏng / thiếu khoá → null', () => {
-    process.env.GITHUB_TOKEN_KEY = KEY
-    const enc = encryptToken('secret_token_value')
-    process.env.GITHUB_TOKEN_KEY = 'x'.repeat(40)
-    expect(decryptToken(enc)).toBeNull()
-    expect(decryptToken('v1:abc')).toBeNull()
-    delete process.env.GITHUB_TOKEN_KEY
-    expect(githubCryptoReady()).toBe(false)
-    expect(decryptToken(enc)).toBeNull()
+  it('sai khoá / sửa nội dung / hết hạn / rác → null', () => {
+    const t = signToken(S, { k: 'OVF' }, 60)
+    expect(verifyToken('x'.repeat(40), t)).toBeNull()
+    const [p, sig] = t.split('.')
+    const forged = Buffer.from(JSON.stringify({ k: 'HACK', e: 9e9 })).toString('base64url')
+    expect(verifyToken(S, `${forged}.${sig}`)).toBeNull()
+    expect(verifyToken(S, `${p}.${sig}x`)).toBeNull()
+    expect(verifyToken(S, signToken(S, { k: 'OVF' }, 60, Date.now() - 120_000))).toBeNull()
+    for (const bad of [null, '', 'abc', 'a.b.c', '.']) expect(verifyToken(S, bad)).toBeNull()
   })
 })
 
-describe('githubRepoSchema', () => {
-  it('chuẩn hoá URL và owner/repo', () => {
-    expect(githubRepoSchema.parse('acme/web')).toBe('acme/web')
-    expect(githubRepoSchema.parse(' https://github.com/acme/web.git/ ')).toBe('acme/web')
-    expect(githubRepoSchema.safeParse('acme').success).toBe(false)
-    expect(githubRepoSchema.safeParse('../../etc/passwd').success).toBe(false)
-    expect(githubRepoSchema.safeParse('acme/web/issues').success).toBe(false)
+describe('verifyWebhookSignature (D59)', () => {
+  const S = 'whsec'
+  const body = '{"action":"closed"}'
+  const sig = 'sha256=' + createHmac('sha256', S).update(body).digest('hex')
+  it('đúng chữ ký → true; sai body / sai khoá / thiếu / sai định dạng → false', () => {
+    expect(verifyWebhookSignature(S, body, sig)).toBe(true)
+    expect(verifyWebhookSignature(S, body + ' ', sig)).toBe(false)
+    expect(verifyWebhookSignature('other', body, sig)).toBe(false)
+    expect(verifyWebhookSignature(S, body, null)).toBe(false)
+    expect(verifyWebhookSignature(S, body, sig.replace('sha256=', 'sha1='))).toBe(false)
   })
-  it('token chỉ chữ, số, _', () => {
-    expect(githubConnectInput.safeParse({ repo: 'a/b', token: 'github_pat_' + 'A'.repeat(20) }).success).toBe(true)
-    expect(githubConnectInput.safeParse({ repo: 'a/b', token: 'bad token with spaces!!' }).success).toBe(false)
+})
+
+describe('targetStatus (D59)', () => {
+  const st = [
+    { id: 'new', category: 'OPEN', isDefault: true, order: 0 },
+    { id: 'doing', category: 'IN_PROGRESS', isDefault: false, order: 1 },
+    { id: 'fixed', category: 'DONE', isDefault: false, order: 2 },
+    { id: 'closed', category: 'DONE', isDefault: false, order: 3 },
+  ]
+  it('đóng issue → DONE đầu tiên; đã DONE → không đổi', () => {
+    expect(targetStatus(st, 'doing', 'closed')).toBe('fixed')
+    expect(targetStatus(st, 'closed', 'closed')).toBeNull()
+  })
+  it('mở lại → trạng thái mặc định; chưa DONE → không đổi; mặc định là DONE → OPEN đầu tiên', () => {
+    expect(targetStatus(st, 'closed', 'open')).toBe('new')
+    expect(targetStatus(st, 'doing', 'open')).toBeNull()
+    const st2 = st.map((s) => ({ ...s, isDefault: s.id === 'fixed' }))
+    expect(targetStatus(st2, 'closed', 'open')).toBe('new')
+  })
+  it('dự án không có trạng thái DONE → không đổi', () => {
+    expect(targetStatus(st.filter((s) => s.category !== 'DONE'), 'new', 'closed')).toBeNull()
+  })
+})
+
+describe('githubRepoInput', () => {
+  it('chỉ nhận id số', () => {
+    expect(githubRepoInput.safeParse({ installationId: '123', repoId: '456' }).success).toBe(true)
+    expect(githubRepoInput.safeParse({ installationId: '../1', repoId: '456' }).success).toBe(false)
+    expect(githubRepoInput.safeParse({ installationId: '1' }).success).toBe(false)
   })
 })
 

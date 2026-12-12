@@ -15,8 +15,9 @@ const schema = z
     AUTH_PASSWORD_ENABLED: z.enum(['true', 'false']).default('true'),
     STORAGE_DRIVER: z.enum(['local']).default('local'),
     UPLOAD_DIR: z.string().default('./uploads'),
-    // D47: khoá mã hoá token GitHub của dự án; để trống → tắt tính năng nối GitHub
-    GITHUB_TOKEN_KEY: z.string().optional(),
+    // D59: GitHub App — thiếu biến nào thì tắt tính năng GitHub (lib/github/app)
+    GITHUB_APP_ID: z.string().regex(/^\d*$/, 'GITHUB_APP_ID là số').optional(),
+    GITHUB_APP_WEBHOOK_SECRET: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return
@@ -24,8 +25,8 @@ const schema = z
       ctx.addIssue({ code: 'custom', path: ['AUTH_SECRET'], message: 'production cần AUTH_SECRET ngẫu nhiên ≥ 32 ký tự (npx auth secret)' })
     }
     if (!env.AUTH_URL) ctx.addIssue({ code: 'custom', path: ['AUTH_URL'], message: 'production cần AUTH_URL (https://domain)' })
-    if (env.GITHUB_TOKEN_KEY && env.GITHUB_TOKEN_KEY.length < 32) {
-      ctx.addIssue({ code: 'custom', path: ['GITHUB_TOKEN_KEY'], message: 'GITHUB_TOKEN_KEY cần ≥ 32 ký tự ngẫu nhiên (openssl rand -base64 32)' })
+    if (env.GITHUB_APP_WEBHOOK_SECRET && env.GITHUB_APP_WEBHOOK_SECRET.length < 20) {
+      ctx.addIssue({ code: 'custom', path: ['GITHUB_APP_WEBHOOK_SECRET'], message: 'GITHUB_APP_WEBHOOK_SECRET cần ≥ 20 ký tự ngẫu nhiên (openssl rand -hex 32)' })
     }
     if (!!env.AUTH_GOOGLE_ID !== !!env.AUTH_GOOGLE_SECRET) {
       ctx.addIssue({ code: 'custom', path: ['AUTH_GOOGLE_SECRET'], message: 'cần cả AUTH_GOOGLE_ID và AUTH_GOOGLE_SECRET (hoặc để trống cả hai)' })

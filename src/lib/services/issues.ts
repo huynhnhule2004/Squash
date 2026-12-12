@@ -155,6 +155,8 @@ export async function getIssue(actor: Actor, key: string, number: number) {
         createdAt: true,
         updatedAt: true,
         author: { select: { id: true, name: true, image: true } },
+        githubAuthor: true,
+        githubUrl: true,
       },
       orderBy: { createdAt: 'asc' },
     }),
@@ -193,8 +195,16 @@ export async function getIssue(actor: Actor, key: string, number: number) {
     statuses: refs.statuses,
     members: refs.people,
     attachments: attachments.map((a) => ({ ...a, url: fileUrl(a.id) })),
-    comments,
-    activities: activities.map((a) => ({ ...a, data: (a.data ?? {}) as Record<string, unknown> })),
+    // D59: bình luận / sự kiện từ GitHub không có user Squash → author / actor null, kèm tên GitHub
+    comments: comments.map(({ githubAuthor, githubUrl, ...c }) => ({
+      ...c,
+      github: githubAuthor ? { login: githubAuthor, url: githubUrl } : null,
+    })),
+    activities: activities.map((a) => {
+      const data = (a.data ?? {}) as Record<string, unknown>
+      const gh = typeof data.githubUser === 'string' ? data.githubUser : null
+      return { ...a, data, actor: a.actor ?? { id: `github:${gh ?? '?'}`, name: gh ?? '?' }, fromGithub: !a.actor }
+    }),
   }
 }
 
@@ -297,7 +307,7 @@ export async function updateIssue(actor: Actor, key: string, number: number, inp
   if (input.statusId !== undefined && input.statusId !== issue.statusId) {
     // D47: sau khi commit — lỗi GitHub không làm hỏng việc đổi trạng thái
     await syncGithubStatus(actor, project.id, [
-      { issueId: issue.id, githubIssueNumber: issue.githubIssueNumber, fromStatusId: issue.statusId, toStatusId: input.statusId },
+      { issueId: issue.id, githubIssueNumber: issue.githubIssueNumber, githubRepoId: issue.githubRepoId, githubIssueUrl: issue.githubIssueUrl, fromStatusId: issue.statusId, toStatusId: input.statusId },
     ])
   }
   return { number: issue.number, changed: activities.length }
@@ -374,7 +384,7 @@ export async function bulkUpdate(actor: Actor, key: string, input: BulkUpdateInp
     await syncGithubStatus(
       actor,
       project.id,
-      issues.map((i) => ({ issueId: i.id, githubIssueNumber: i.githubIssueNumber, fromStatusId: i.statusId, toStatusId })),
+      issues.map((i) => ({ issueId: i.id, githubIssueNumber: i.githubIssueNumber, githubRepoId: i.githubRepoId, githubIssueUrl: i.githubIssueUrl, fromStatusId: i.statusId, toStatusId })),
     )
   }
   return { updated }

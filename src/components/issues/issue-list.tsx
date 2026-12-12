@@ -33,6 +33,7 @@ import {
   PlusIcon,
   SearchXIcon,
   XIcon,
+  CircleDotIcon,
 } from 'lucide-react'
 import { ColorBadge } from '@/components/common/color-badge'
 import { FieldDisplay } from '@/components/fields/field-display'
@@ -72,8 +73,29 @@ export type ListItem = {
   assigneeId: string | null
   reporterId: string
   values: Record<string, unknown>
+  /** D59: issue GitHub đã liên kết */
+  githubIssueNumber?: number | null
+  githubIssueUrl?: string | null
   createdAt: string
   updatedAt: string
+}
+
+/** D59: icon nhỏ cạnh mã bug → mở issue GitHub (chỉ nhận link https://github.com/). */
+function GithubMark({ item, label }: { item: ListItem; label: string }) {
+  if (!item.githubIssueNumber || !item.githubIssueUrl || !/^https:\/\/github\.com\//.test(item.githubIssueUrl)) return null
+  return (
+    <a
+      href={item.githubIssueUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      title={label}
+      aria-label={label}
+      className="inline-flex items-center gap-0.5 rounded px-1 font-mono text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+    >
+      <CircleDotIcon className="size-3" aria-hidden />#{item.githubIssueNumber}
+    </a>
+  )
 }
 
 type ListData = {
@@ -215,17 +237,20 @@ export function IssueList({
       }),
       col.accessor('number', {
         id: 'number',
-        size: 96,
+        size: 124,
         enableHiding: false,
         header: () => <SortHeader id="number" label={tAll('export.colId')} />,
         cell: ({ row }) => (
-          <Link
-            href={`/p/${projectKey}/${row.original.number}`}
-            className="font-mono text-xs text-muted-foreground hover:text-foreground hover:underline"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {row.original.code}
-          </Link>
+          <span className="flex items-center gap-1 whitespace-nowrap">
+            <Link
+              href={`/p/${projectKey}/${row.original.number}`}
+              className="font-mono text-xs text-muted-foreground hover:text-foreground hover:underline"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {row.original.code}
+            </Link>
+            <GithubMark item={row.original} label={tAll('github.openIssue', { number: row.original.githubIssueNumber ?? 0 })} />
+          </span>
         ),
       }),
       col.accessor('title', {
@@ -724,6 +749,11 @@ export function IssueList({
                   >
                     <span className="flex items-center gap-2">
                       <span className="font-mono text-xs text-muted-foreground">{i.code}</span>
+                      {i.githubIssueNumber && (
+                        <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-muted-foreground">
+                          <CircleDotIcon className="size-3" aria-hidden />#{i.githubIssueNumber}
+                        </span>
+                      )}
                       {s && <ColorBadge color={s.color}>{s.name}</ColorBadge>}
                       {extras.map((f) => {
                         const o = f.options.find((x) => x.value === i.values[f.key])

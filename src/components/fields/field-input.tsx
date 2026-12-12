@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import type { FieldLike, FieldType, MemberLike } from '@/lib/fields/types'
 import { cn } from '@/lib/utils'
+import { MemberAvatar } from '@/components/common/member-avatar'
 import { ImagesInput, type UploadedFile } from './images-input'
 
 export type FieldInputProps = {
@@ -197,6 +198,8 @@ export function MemberSelect({
   members,
   className,
   placeholder,
+  avatars = false,
+  ariaLabel,
 }: {
   id?: string
   value: string | undefined | null
@@ -206,6 +209,9 @@ export function MemberSelect({
   members: MemberLike[]
   className?: string
   placeholder?: string
+  /** D56: hiện avatar cạnh tên (bảng bug). */
+  avatars?: boolean
+  ariaLabel?: string
 }) {
   const t = useTranslations('common')
   const current = members.find((m) => m.id === value)
@@ -213,8 +219,20 @@ export function MemberSelect({
   const choices = members.filter((m) => !m.former)
   return (
     <Select value={value ?? NONE} onValueChange={(v) => onChange(v === NONE ? undefined : v)} disabled={disabled}>
-      <SelectTrigger id={id} className={cn('w-full sm:w-64', className)} aria-invalid={invalid}>
-        <SelectValue>{current ? (current.former ? t('formerMember', { name: current.name }) : current.name) : <span className="text-muted-foreground">{placeholder ?? t('none')}</span>}</SelectValue>
+      <SelectTrigger id={id} className={cn('w-full sm:w-64', className)} aria-invalid={invalid} aria-label={ariaLabel}>
+        <SelectValue>
+          {current ? (
+            <>
+              {avatars && <MemberAvatar id={current.id} name={current.name} image={current.image} />}
+              <span className="truncate">{current.former ? t('formerMember', { name: current.name }) : current.name}</span>
+            </>
+          ) : (
+            <>
+              {avatars && <span aria-hidden className="size-5 shrink-0 rounded-full border border-dashed border-muted-foreground/50" />}
+              <span className="text-muted-foreground">{placeholder ?? t('none')}</span>
+            </>
+          )}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={NONE}>
@@ -227,6 +245,7 @@ export function MemberSelect({
         )}
         {choices.map((m) => (
           <SelectItem key={m.id} value={m.id}>
+            {avatars && <MemberAvatar id={m.id} name={m.name} image={m.image} />}
             {m.name}
           </SelectItem>
         ))}

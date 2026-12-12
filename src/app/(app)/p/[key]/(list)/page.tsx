@@ -22,21 +22,19 @@ export default async function ProjectPage({ params, searchParams }: PageProps<'/
   const query = parsed.success ? parsed.data : {}
   const [data, pinned] = await Promise.all([listIssues(ctx.user, ctx.project.key, query), pinnedPosts(ctx.user, ctx.project.key)])
   return (
-    <>
-      <PinnedPosts projectKey={ctx.project.key} posts={pinned} />
-      <IssueList
-        projectKey={ctx.project.key}
-        projectName={ctx.project.name}
-        isOwner={ctx.isOwner}
-        readOnly={ctx.readOnly}
-        currentUserId={ctx.user.id}
-        query={query}
-        data={{
-          ...data,
-          fields: data.fields.map((f) => ({ ...f, archivedAt: f.archivedAt ? new Date(f.archivedAt).toISOString() : null })),
-          items: data.items.map((i) => ({ ...i, createdAt: i.createdAt.toISOString(), updatedAt: i.updatedAt.toISOString() })),
-        }}
-      />
-    </>
+    <IssueList
+      projectKey={ctx.project.key}
+      projectName={ctx.project.name}
+      isOwner={ctx.isOwner}
+      readOnly={ctx.readOnly}
+      currentUserId={ctx.user.id}
+      query={query}
+      pinned={<PinnedPosts projectKey={ctx.project.key} posts={pinned} />}
+      data={{
+        ...data,
+        fields: data.fields.map((f) => ({ ...f, archivedAt: f.archivedAt ? new Date(f.archivedAt).toISOString() : null })),
+        items: data.items.map((i) => ({ ...i, createdAt: i.createdAt.toISOString(), updatedAt: i.updatedAt.toISOString() })),
+      }}
+    />
   )
 }

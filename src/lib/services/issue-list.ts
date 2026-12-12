@@ -36,8 +36,15 @@ export async function listIssues(actor: Actor, key: string, query: ListIssuesQue
   const pageSize = query.pageSize ?? PAGE_SIZE
   const orderBy = buildOrder(query, fields, project.key)
 
-  const [countRows, rows] = await Promise.all([
+  const [countRows, quickRows, rows] = await Promise.all([
     prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*)::bigint AS n FROM "Issue" i WHERE ${where}`,
+    // D56: số đếm cạnh lọc nhanh "Đang mở / Giao cho tôi / Tôi tạo" (mỗi số tính riêng trên toàn dự án)
+    prisma.$queryRaw<{ open: bigint; mine: bigint; reported: bigint }[]>`
+      SELECT COUNT(*) FILTER (WHERE s.category <> 'DONE')::bigint AS open,
+             COUNT(*) FILTER (WHERE i."assigneeId" = ${actor.id})::bigint AS mine,
+             COUNT(*) FILTER (WHERE i."reporterId" = ${actor.id})::bigint AS reported
+      FROM "Issue" i JOIN "Status" s ON s.id = i."statusId"
+      WHERE i."projectId" = ${project.id} AND i."deletedAt" IS NULL`,
     prisma.$queryRaw<{ id: string }[]>`
       SELECT i.id FROM "Issue" i
       LEFT JOIN "Status" s ON s.id = i."statusId"
@@ -87,6 +94,11 @@ export async function listIssues(actor: Actor, key: string, query: ListIssuesQue
     statuses,
     members,
     total: Number(countRows[0]?.n ?? 0),
+    quick: {
+      open: Number(quickRows[0]?.open ?? 0),
+      mine: Number(quickRows[0]?.mine ?? 0),
+      reported: Number(quickRows[0]?.reported ?? 0),
+    },
     page,
     pageSize,
     files: Object.fromEntries(atts.map((a) => [a.id, { ...a, url: fileUrl(a.id) }])),

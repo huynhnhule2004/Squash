@@ -405,7 +405,13 @@
     "removeFilter": "Remove {label} filter",
     "quickFilters": "Quick filters",
     "columnsCount": "{visible}/{total}",
-    "emptyCell": "Empty"
+    "emptyCell": "Empty",
+    "morePinned": "+{count} pinned",
+    "perPage": "{count} / page",
+    "pageSize": "Rows per page",
+    "goPage": "Page {page}",
+    "cardsLabel": "Bug list",
+    "searchShort": "Search title, code {key}-12…"
   },
   "search": {
     "placeholder": "Search bugs in all projects…",

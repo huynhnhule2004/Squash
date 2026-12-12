@@ -29,8 +29,10 @@ import {
   Columns3Icon,
   FileUpIcon,
   InboxIcon,
+  MoreHorizontalIcon,
   PlusIcon,
   SearchXIcon,
+  XIcon,
 } from 'lucide-react'
 import { ColorBadge } from '@/components/common/color-badge'
 import { FieldDisplay } from '@/components/fields/field-display'
@@ -57,7 +59,8 @@ import type { ListIssuesQuery } from '@/lib/validators/list'
 import { ExportMenu } from './export-menu'
 import { IssuePanel } from './issue-panel'
 import { LogBugDialog } from './log-bug-dialog'
-import { ListToolbar } from './list-filters'
+import { ListToolbar, type QuickCounts } from './list-filters'
+import { MemberAvatar } from '@/components/common/member-avatar'
 import { useListUrl } from './use-list-url'
 
 export type ListItem = {
@@ -78,6 +81,7 @@ type ListData = {
   statuses: StatusLike[]
   members: MemberLike[]
   total: number
+  quick?: QuickCounts
   page: number
   pageSize: number
   files: Record<string, UploadedFile>
@@ -118,6 +122,7 @@ export function IssueList({
   currentUserId,
   query,
   data,
+  pinned,
 }: {
   projectKey: string
   projectName: string
@@ -126,6 +131,8 @@ export function IssueList({
   currentUserId: string
   query: ListIssuesQuery
   data: ListData
+  /** Bài ghim (server component) — đặt dưới tiêu đề trang. */
+  pinned?: React.ReactNode
 }) {
   const t = useTranslations('list')
   const tIssues = useTranslations('issues')
@@ -186,7 +193,7 @@ export function IssueList({
     const cols = col.columns([
       col.display({
         id: 'select',
-        size: 36,
+        size: 40,
         enableResizing: false,
         enableHiding: false,
         header: ({ table }) => (
@@ -208,7 +215,7 @@ export function IssueList({
       }),
       col.accessor('number', {
         id: 'number',
-        size: 90,
+        size: 96,
         enableHiding: false,
         header: () => <SortHeader id="number" label={tAll('export.colId')} />,
         cell: ({ row }) => (
@@ -223,10 +230,10 @@ export function IssueList({
       }),
       col.accessor('title', {
         id: 'title',
-        size: 320,
+        size: 400,
         enableHiding: false,
         header: () => <SortHeader id="title" label={tIssues('title')} />,
-        cell: ({ row }) => <span className="line-clamp-2 font-medium">{row.original.title}</span>,
+        cell: ({ row }) => <TruncatedTitle text={row.original.title} />,
       }),
       col.accessor('statusId', {
         id: 'status',
@@ -239,7 +246,7 @@ export function IssueList({
             <div onClick={(e) => e.stopPropagation()}>
               <StatusSelect
                 size="sm"
-                className="h-7 border-transparent bg-transparent shadow-none hover:border-input dark:bg-transparent"
+                className="h-7 w-full border-transparent bg-transparent px-1.5 text-[13px] shadow-none hover:bg-muted focus-visible:bg-muted dark:bg-transparent dark:hover:bg-muted [&>svg:last-child]:opacity-0 hover:[&>svg:last-child]:opacity-100 focus-visible:[&>svg:last-child]:opacity-100 data-[state=open]:[&>svg:last-child]:opacity-100"
                 statuses={data.statuses}
                 value={row.original.statusId}
                 ariaLabel={`${tIssues('status')} ${row.original.code}`}
@@ -254,14 +261,26 @@ export function IssueList({
         size: 160,
         header: () => <SortHeader id="assignee" label={tIssues('assignee')} />,
         cell: ({ row }) => {
-          if (readOnly) return <span>{row.original.assigneeId ? memberById.get(row.original.assigneeId)?.name : ''}</span>
+          if (readOnly) {
+            const m = row.original.assigneeId ? memberById.get(row.original.assigneeId) : undefined
+            return m ? (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <MemberAvatar id={m.id} name={m.name} image={m.image} />
+                <span className="truncate">{m.name}</span>
+              </span>
+            ) : (
+              <Dash />
+            )
+          }
           return (
             <div onClick={(e) => e.stopPropagation()}>
               <MemberSelect
                 value={row.original.assigneeId}
                 members={data.members}
                 placeholder={tIssues('unassigned')}
-                className="h-7 w-full border-transparent bg-transparent shadow-none hover:border-input sm:w-full dark:bg-transparent"
+                className="h-7 w-full border-transparent bg-transparent px-1.5 text-[13px] shadow-none hover:bg-muted focus-visible:bg-muted dark:bg-transparent dark:hover:bg-muted [&>svg:last-child]:opacity-0 hover:[&>svg:last-child]:opacity-100 focus-visible:[&>svg:last-child]:opacity-100 data-[state=open]:[&>svg:last-child]:opacity-100 sm:w-full"
+                avatars
+                ariaLabel={`${tIssues('assignee')} ${row.original.code}`}
                 onChange={(v) => patchIssue(row.original, { assigneeId: v ?? null }, { assigneeId: v ?? null })}
               />
             </div>
@@ -292,7 +311,7 @@ export function IssueList({
                       <SelectTrigger
                         size="sm"
                         aria-label={`${f.label} ${row.original.code}`}
-                        className="h-7 w-full border-transparent bg-transparent shadow-none hover:border-input dark:bg-transparent"
+                        className="h-7 w-full border-transparent bg-transparent px-1.5 text-[13px] shadow-none hover:bg-muted focus-visible:bg-muted dark:bg-transparent dark:hover:bg-muted [&>svg:last-child]:opacity-0 hover:[&>svg:last-child]:opacity-100 focus-visible:[&>svg:last-child]:opacity-100 data-[state=open]:[&>svg:last-child]:opacity-100"
                       >
                         <SelectValue>{cur ? <ColorBadge color={cur.color}>{cur.value}</ColorBadge> : null}</SelectValue>
                       </SelectTrigger>
@@ -312,6 +331,7 @@ export function IssueList({
                   </div>
                 )
               }
+              if (fieldDef(f.type).isEmpty(v)) return <Dash />
               return <FieldDisplay field={f} value={v} members={data.members} files={data.files} compact />
             },
           }),
@@ -321,7 +341,7 @@ export function IssueList({
         size: 120,
         header: () => <SortHeader id="createdAt" label={tIssues('createdAt')} />,
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground" title={format.dateTime(new Date(row.original.createdAt), 'dateTime')}>
+          <span className="text-xs text-muted-foreground tabular-nums" title={format.dateTime(new Date(row.original.createdAt), 'dateTime')}>
             {format.dateTime(new Date(row.original.createdAt), 'date')}
           </span>
         ),
@@ -419,19 +439,112 @@ export function IssueList({
     }
   }
 
+  // D56: cột dính bên trái (chọn / ID / tiêu đề) — tính offset theo độ rộng thật của cột
+  const STICKY = ['select', 'number', 'title']
+  const leftOf = (id: string) => {
+    let x = 0
+    for (const c of STICKY) {
+      if (c === id) return x
+      x += table.getColumn(c)?.getSize() ?? 0
+    }
+    return 0
+  }
+  const stickyStyle = (id: string): React.CSSProperties | undefined => (STICKY.includes(id) ? { left: leftOf(id) } : undefined)
+  const hideable = table.getAllLeafColumns().filter((c) => c.getCanHide())
+  const visibleCount = hideable.filter((c) => c.getIsVisible()).length
+  const from = (data.page - 1) * data.pageSize + 1
+  const to = Math.min(data.total, data.page * data.pageSize)
+  const goPage = (p: number) => update({ page: p > 1 ? String(p) : null }, { keepPage: true })
+
   return (
-    <div className="mx-auto grid w-full max-w-[1600px] gap-3">
+    <div className={cn('mx-auto grid w-full max-w-[1600px] gap-3', selectedNumbers.length > 0 && 'pb-16')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold tracking-tight">{tIssues('backToList')}</h1>
-        <div className="flex flex-wrap gap-2">
-          {isOwner && !readOnly && (
-            <Button variant="outline" size="sm" asChild>
-              <Link href={`/p/${projectKey}/import`}>
-                <FileUpIcon /> {t('import')}
-              </Link>
-            </Button>
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h1 className="text-xl font-semibold tracking-tight">{tIssues('backToList')}</h1>
+          <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums">
+            {t('total', { count: data.total })}
+            {pending && <span className="ml-1 animate-pulse">…</span>}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          {data.total > 0 && !outOfRange && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="hidden md:inline-flex">
+                  <Columns3Icon /> {t('columns')}
+                  <span className="text-xs text-muted-foreground tabular-nums">{t('columnsCount', { visible: visibleCount, total: hideable.length })}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-96 w-64 overflow-y-auto">
+                <DropdownMenuLabel>{t('showColumns')}</DropdownMenuLabel>
+                {hideable.map((c) => (
+                  <div key={c.id} className="flex items-center">
+                    <DropdownMenuCheckboxItem
+                      className="flex-1"
+                      checked={c.getIsVisible()}
+                      onCheckedChange={(v) => c.toggleVisibility(!!v)}
+                      onSelect={(e) => e.preventDefault()}
+                    >
+                      {columnLabel(c.id, activeFields, tIssues)}
+                    </DropdownMenuCheckboxItem>
+                    <Button variant="ghost" size="icon-xs" aria-label={t('moveLeft')} onClick={() => moveColumn(c.id, -1)}>
+                      <ChevronLeftIcon />
+                    </Button>
+                    <Button variant="ghost" size="icon-xs" aria-label={t('moveRight')} onClick={() => moveColumn(c.id, 1)}>
+                      <ChevronRightIcon />
+                    </Button>
+                  </div>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setVisibility({})
+                    setColOrder([])
+                    setSizing({})
+                  }}
+                >
+                  {t('resetColumns')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
-          <ExportMenu projectKey={projectKey} fields={activeFields} />
+          <div className="hidden items-center gap-2 sm:flex">
+            {isOwner && !readOnly && (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/p/${projectKey}/import`}>
+                  <FileUpIcon /> {t('import')}
+                </Link>
+              </Button>
+            )}
+            <ExportMenu projectKey={projectKey} fields={activeFields} />
+          </div>
+          {/* Mobile: Import / Export gộp vào một menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon-sm" className="sm:hidden" aria-label={t('export')}>
+                <MoreHorizontalIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {isOwner && !readOnly && (
+                <DropdownMenuItem asChild>
+                  <Link href={`/p/${projectKey}/import`}>
+                    <FileUpIcon /> {t('import')}
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem asChild>
+                <a href={`/api/projects/${projectKey}/export?format=xlsx`} download>
+                  {t('exportXlsx')}
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a href={`/api/projects/${projectKey}/export?format=csv`} download>
+                  {t('exportCsv')}
+                </a>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {!readOnly && (
             <LogBugDialog
               projectKey={projectKey}
@@ -443,32 +556,9 @@ export function IssueList({
         </div>
       </div>
 
-      <ListToolbar fields={data.fields} statuses={data.statuses} members={data.members} />
+      {pinned}
 
-      {selectedNumbers.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/50 px-3 py-2 text-sm" role="region" aria-label={tIssues('selected', { count: selectedNumbers.length })}>
-          <span className="font-medium">{tIssues('selected', { count: selectedNumbers.length })}</span>
-          <StatusSelect
-            size="sm"
-            className="w-44"
-            statuses={data.statuses}
-            value={undefined}
-            placeholder={tIssues('changeStatus')}
-            ariaLabel={tIssues('changeStatus')}
-            onChange={(statusId) => bulk({ statusId })}
-          />
-          <MemberSelect
-            value={undefined}
-            members={data.members}
-            placeholder={tIssues('changeAssignee')}
-            className="h-7 w-44 sm:w-44"
-            onChange={(v) => bulk({ assigneeId: v ?? null })}
-          />
-          <Button variant="ghost" size="sm" onClick={() => setSelection({})}>
-            {tIssues('clearSelection')}
-          </Button>
-        </div>
-      )}
+      <ListToolbar fields={data.fields} statuses={data.statuses} members={data.members} quick={data.quick} projectKey={projectKey} />
 
       {outOfRange ? (
         <EmptyState icon={<SearchXIcon className="size-10 text-muted-foreground" />} title={t('noResultsTitle')} description={t('page', { page: data.page, pages })}>
@@ -503,149 +593,236 @@ export function IssueList({
         )
       ) : (
         <>
-          <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>
-              {t('total', { count: data.total })}
-              {pending && <span className="ml-2 animate-pulse">{t('loading')}</span>}
-            </span>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm">
-                  <Columns3Icon /> {t('columns')}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="max-h-96 w-64 overflow-y-auto">
-                <DropdownMenuLabel>{t('showColumns')}</DropdownMenuLabel>
-                {table
-                  .getAllLeafColumns()
-                  .filter((c) => c.getCanHide())
-                  .map((c) => (
-                    <div key={c.id} className="flex items-center">
-                      <DropdownMenuCheckboxItem
-                        className="flex-1"
-                        checked={c.getIsVisible()}
-                        onCheckedChange={(v) => c.toggleVisibility(!!v)}
-                        onSelect={(e) => e.preventDefault()}
-                      >
-                        {columnLabel(c.id, activeFields, tIssues)}
-                      </DropdownMenuCheckboxItem>
-                      <Button variant="ghost" size="icon-xs" aria-label={t('moveLeft')} onClick={() => moveColumn(c.id, -1)}>
-                        <ChevronLeftIcon />
-                      </Button>
-                      <Button variant="ghost" size="icon-xs" aria-label={t('moveRight')} onClick={() => moveColumn(c.id, 1)}>
-                        <ChevronRightIcon />
-                      </Button>
-                    </div>
-                  ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => {
-                    setVisibility({})
-                    setColOrder([])
-                    setSizing({})
-                  }}
-                >
-                  {t('resetColumns')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          {/* Ẩn (giữ chỗ) tới khi đọc xong tuỳ chọn cột từ localStorage — tránh chớp bố cục mặc định (QA #22) */}
-          <div className={cn('overflow-x-auto rounded-lg border bg-card', !prefsLoaded && 'invisible')}>
-            <table className="w-full table-fixed border-collapse text-sm" style={{ minWidth: table.getTotalSize() }}>
-              <thead className="bg-muted/50 text-xs text-muted-foreground">
+          {/* Desktop / tablet: bảng. Ẩn (giữ chỗ) tới khi đọc xong tuỳ chọn cột từ localStorage — tránh chớp bố cục (QA #22) */}
+          <div
+            className={cn(
+              'hidden max-h-[calc(100dvh-15rem)] min-h-64 overflow-auto rounded-lg border bg-card md:block',
+              !prefsLoaded && 'invisible',
+              pending && 'opacity-70 transition-opacity',
+            )}
+          >
+            <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]" style={{ minWidth: table.getTotalSize() }}>
+              <thead className="sticky top-0 z-20 text-xs text-muted-foreground">
                 {table.getHeaderGroups().map((hg) => (
                   <tr key={hg.id}>
-                    {hg.headers.map((h) => (
-                      <th
-                        key={h.id}
-                        className={cn(
-                          'relative border-b px-2 py-2 text-left',
-                          !FIXED.has(h.column.id) && 'cursor-grab active:cursor-grabbing',
-                          overCol === h.column.id && dragCol && dragCol !== h.column.id && 'bg-primary/10',
-                          dragCol === h.column.id && 'opacity-50',
-                        )}
-                        style={{ width: h.getSize() }}
-                        scope="col"
-                        data-col={h.column.id}
-                        draggable={!FIXED.has(h.column.id) && !h.column.getIsResizing()}
-                        onDragStart={(e) => {
-                          setDragCol(h.column.id)
-                          e.dataTransfer.effectAllowed = 'move'
-                          e.dataTransfer.setData('text/plain', h.column.id)
-                        }}
-                        onDragOver={(e) => {
-                          if (!dragCol || FIXED.has(h.column.id)) return
-                          e.preventDefault()
-                          setOverCol(h.column.id)
-                        }}
-                        onDragLeave={() => setOverCol((c) => (c === h.column.id ? null : c))}
-                        onDrop={(e) => {
-                          e.preventDefault()
-                          const from = e.dataTransfer.getData('text/plain') || dragCol
-                          if (from) dropColumn(from, h.column.id)
-                          setDragCol(null)
-                          setOverCol(null)
-                        }}
-                        onDragEnd={() => {
-                          setDragCol(null)
-                          setOverCol(null)
-                        }}
-                      >
-                        <table.FlexRender header={h} />
-                        {h.column.getCanResize() && (
-                          <div
-                            role="separator"
-                            aria-orientation="vertical"
-                            onMouseDown={h.getResizeHandler()}
-                            onTouchStart={h.getResizeHandler()}
-                            onDoubleClick={() => h.column.resetSize()}
-                            className={cn(
-                              'absolute top-0 right-0 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-primary/40',
-                              h.column.getIsResizing() && 'bg-primary/60',
-                            )}
-                          />
-                        )}
-                      </th>
-                    ))}
+                    {hg.headers.map((h) => {
+                      const sticky = STICKY.includes(h.column.id)
+                      return (
+                        <th
+                          key={h.id}
+                          className={cn(
+                            'relative h-8 border-b bg-muted px-2 text-left font-medium',
+                            sticky && 'sticky z-10',
+                            h.column.id === 'title' && 'border-r',
+                            !FIXED.has(h.column.id) && 'cursor-grab active:cursor-grabbing',
+                            overCol === h.column.id && dragCol && dragCol !== h.column.id && 'bg-accent',
+                            dragCol === h.column.id && 'opacity-50',
+                          )}
+                          style={{ width: h.getSize(), ...stickyStyle(h.column.id) }}
+                          scope="col"
+                          data-col={h.column.id}
+                          draggable={!FIXED.has(h.column.id) && !h.column.getIsResizing()}
+                          onDragStart={(e) => {
+                            setDragCol(h.column.id)
+                            e.dataTransfer.effectAllowed = 'move'
+                            e.dataTransfer.setData('text/plain', h.column.id)
+                          }}
+                          onDragOver={(e) => {
+                            if (!dragCol || FIXED.has(h.column.id)) return
+                            e.preventDefault()
+                            setOverCol(h.column.id)
+                          }}
+                          onDragLeave={() => setOverCol((c) => (c === h.column.id ? null : c))}
+                          onDrop={(e) => {
+                            e.preventDefault()
+                            const from = e.dataTransfer.getData('text/plain') || dragCol
+                            if (from) dropColumn(from, h.column.id)
+                            setDragCol(null)
+                            setOverCol(null)
+                          }}
+                          onDragEnd={() => {
+                            setDragCol(null)
+                            setOverCol(null)
+                          }}
+                        >
+                          <table.FlexRender header={h} />
+                          {h.column.getCanResize() && (
+                            <div
+                              role="separator"
+                              aria-orientation="vertical"
+                              onMouseDown={h.getResizeHandler()}
+                              onTouchStart={h.getResizeHandler()}
+                              onDoubleClick={() => h.column.resetSize()}
+                              className={cn(
+                                'absolute top-0 right-0 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-primary/40',
+                                h.column.getIsResizing() && 'bg-primary/60',
+                              )}
+                            />
+                          )}
+                        </th>
+                      )
+                    })}
                   </tr>
                 ))}
               </thead>
               <tbody>
-                {table.getRowModel().rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    data-state={row.getIsSelected() ? 'selected' : undefined}
-                    className={cn(
-                      'cursor-pointer border-b last:border-b-0 hover:bg-accent/40 data-[state=selected]:bg-accent/60',
-                      panelNumber === row.original.number && 'bg-accent/60',
-                    )}
-                    onClick={() => update({ issue: String(row.original.number) }, { keepPage: true })}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="overflow-hidden px-2 py-1.5 align-middle" style={{ width: cell.column.getSize() }}>
-                        <table.FlexRender cell={cell} />
-                      </td>
-                    ))}
-                  </tr>
-                ))}
+                {table.getRowModel().rows.map((row) => {
+                  const active = row.getIsSelected() || panelNumber === row.original.number
+                  return (
+                    <tr
+                      key={row.id}
+                      tabIndex={0}
+                      data-state={row.getIsSelected() ? 'selected' : undefined}
+                      aria-selected={active}
+                      className="group/row cursor-pointer outline-none"
+                      onClick={() => update({ issue: String(row.original.number) }, { keepPage: true })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && e.target === e.currentTarget) update({ issue: String(row.original.number) }, { keepPage: true })
+                      }}
+                    >
+                      {row.getVisibleCells().map((cell) => {
+                        const sticky = STICKY.includes(cell.column.id)
+                        return (
+                          <td
+                            key={cell.id}
+                            className={cn(
+                              'h-[34px] overflow-hidden border-b px-2 py-0 align-middle group-last/row:border-b-0',
+                              // nền đặc cho cột dính (không lộ chữ cột cuộn bên dưới)
+                              active ? 'bg-accent' : 'bg-card group-hover/row:bg-muted',
+                              'group-focus-visible/row:bg-muted group-focus-visible/row:shadow-[inset_0_1px_0_var(--ring),inset_0_-1px_0_var(--ring)]',
+                              sticky && 'sticky z-[1]',
+                              cell.column.id === 'title' && 'border-r',
+                            )}
+                            style={{ width: cell.column.getSize(), ...stickyStyle(cell.column.id) }}
+                          >
+                            <table.FlexRender cell={cell} />
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
 
-          {pages > 1 && (
-            <nav className="flex items-center justify-end gap-2 text-sm" aria-label={t('page', { page: data.page, pages })}>
-              <Button variant="outline" size="sm" disabled={data.page <= 1} onClick={() => update({ page: data.page - 1 > 1 ? String(data.page - 1) : null }, { keepPage: true })}>
-                <ChevronLeftIcon /> {t('prev')}
-              </Button>
-              <span>{t('page', { page: data.page, pages })}</span>
-              <Button variant="outline" size="sm" disabled={data.page >= pages} onClick={() => update({ page: String(data.page + 1) }, { keepPage: true })}>
-                {t('next')} <ChevronRightIcon />
-              </Button>
-            </nav>
-          )}
+          {/* Mobile: danh sách thẻ */}
+          <ul className="grid gap-2 md:hidden" aria-label={t('cardsLabel')}>
+            {items.map((i) => {
+              const s = statusById.get(i.statusId)
+              const m = i.assigneeId ? memberById.get(i.assigneeId) : undefined
+              const extras = activeFields.filter((f) => f.type === 'SELECT' && f.showInList).slice(0, 2)
+              return (
+                <li key={i.id}>
+                  <button
+                    type="button"
+                    onClick={() => update({ issue: String(i.number) }, { keepPage: true })}
+                    className={cn(
+                      'grid w-full gap-1.5 rounded-lg border bg-card p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                      panelNumber === i.number && 'border-primary/40 bg-accent',
+                    )}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="font-mono text-xs text-muted-foreground">{i.code}</span>
+                      {s && <ColorBadge color={s.color}>{s.name}</ColorBadge>}
+                      {extras.map((f) => {
+                        const o = f.options.find((x) => x.value === i.values[f.key])
+                        return o ? (
+                          <ColorBadge key={f.key} color={o.color}>
+                            {o.value}
+                          </ColorBadge>
+                        ) : null
+                      })}
+                      {m && <MemberAvatar id={m.id} name={m.name} image={m.image} className="ml-auto" />}
+                    </span>
+                    <span className="line-clamp-2 text-sm font-medium">{i.title}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{format.dateTime(new Date(i.createdAt), 'date')}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+
+          <nav className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground" aria-label={t('page', { page: data.page, pages })}>
+            <span className="flex items-center gap-2">
+              <span className="tabular-nums">{t('rangeOf', { from, to, total: data.total })}</span>
+              <span aria-hidden>·</span>
+              <Select value={String(data.pageSize)} onValueChange={(v) => update({ pageSize: v === '50' ? null : v })}>
+                <SelectTrigger size="sm" aria-label={t('pageSize')} className="h-7 border-transparent px-1.5 shadow-none hover:bg-muted dark:bg-transparent">
+                  <SelectValue>{t('perPage', { count: data.pageSize })}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {[25, 50, 100].map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {t('perPage', { count: n })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </span>
+            {pages > 1 && (
+              <span className="flex items-center gap-1">
+                <Button variant="ghost" size="icon-sm" disabled={data.page <= 1} aria-label={t('prev')} onClick={() => goPage(data.page - 1)}>
+                  <ChevronLeftIcon />
+                </Button>
+                {pageList(data.page, pages).map((p, idx) =>
+                  p === null ? (
+                    <span key={`gap${idx}`} className="px-1">
+                      …
+                    </span>
+                  ) : (
+                    <Button
+                      key={p}
+                      variant={p === data.page ? 'outline' : 'ghost'}
+                      size="icon-sm"
+                      className="tabular-nums"
+                      aria-label={t('goPage', { page: p })}
+                      aria-current={p === data.page ? 'page' : undefined}
+                      onClick={() => goPage(p)}
+                    >
+                      {p}
+                    </Button>
+                  ),
+                )}
+                <Button variant="ghost" size="icon-sm" disabled={data.page >= pages} aria-label={t('next')} onClick={() => goPage(data.page + 1)}>
+                  <ChevronRightIcon />
+                </Button>
+              </span>
+            )}
+          </nav>
         </>
+      )}
+
+      {/* Chọn nhiều → thanh nổi ở đáy */}
+      {selectedNumbers.length > 0 && (
+        <div
+          role="region"
+          aria-label={tIssues('selected', { count: selectedNumbers.length })}
+          className="fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-fit flex-wrap items-center gap-2 rounded-xl border bg-popover px-3 py-2 text-sm shadow-lg"
+        >
+          <span className="font-medium tabular-nums">{tIssues('selected', { count: selectedNumbers.length })}</span>
+          <span className="h-5 w-px bg-border" aria-hidden />
+          <StatusSelect
+            size="sm"
+            className="w-40"
+            statuses={data.statuses}
+            value={undefined}
+            placeholder={tIssues('changeStatus')}
+            ariaLabel={tIssues('changeStatus')}
+            onChange={(statusId) => bulk({ statusId })}
+          />
+          <MemberSelect
+            value={undefined}
+            members={data.members}
+            placeholder={tIssues('changeAssignee')}
+            className="h-7 w-44 sm:w-44"
+            avatars
+            onChange={(v) => bulk({ assigneeId: v ?? null })}
+          />
+          <Button variant="ghost" size="icon-sm" aria-label={tIssues('clearSelection')} onClick={() => setSelection({})}>
+            <XIcon />
+          </Button>
+        </div>
       )}
 
       <IssuePanel
@@ -656,6 +833,42 @@ export function IssueList({
         onChanged={() => router.refresh()}
       />
     </div>
+  )
+}
+
+/** Số trang hiển thị: 1 … 4 5 6 … 20 (null = dấu …). */
+function pageList(page: number, pages: number): (number | null)[] {
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1)
+  const set = new Set([1, pages, page - 1, page, page + 1].filter((p) => p >= 1 && p <= pages))
+  const sorted = [...set].sort((a, b) => a - b)
+  const out: (number | null)[] = []
+  sorted.forEach((p, i) => {
+    if (i && p - sorted[i - 1] > 1) out.push(null)
+    out.push(p)
+  })
+  return out
+}
+
+function Dash() {
+  const t = useTranslations('list')
+  return (
+    <span className="text-muted-foreground/60" aria-label={t('emptyCell')}>
+      —
+    </span>
+  )
+}
+
+/** Tiêu đề cắt 1 dòng; chỉ gắn tooltip (title) khi chữ bị cắt thật. */
+function TruncatedTitle({ text }: { text: string }) {
+  const [cut, setCut] = useState(false)
+  return (
+    <span
+      className="block truncate font-medium"
+      title={cut ? text : undefined}
+      onMouseEnter={(e) => setCut(e.currentTarget.scrollWidth > e.currentTarget.clientWidth)}
+    >
+      {text}
+    </span>
   )
 }
 

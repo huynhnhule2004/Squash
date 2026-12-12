@@ -405,7 +405,13 @@
     "removeFilter": "Bỏ lọc {label}",
     "quickFilters": "Lọc nhanh",
     "columnsCount": "{visible}/{total}",
-    "emptyCell": "Trống"
+    "emptyCell": "Trống",
+    "morePinned": "+{count} bài ghim",
+    "perPage": "{count} / trang",
+    "pageSize": "Số dòng mỗi trang",
+    "goPage": "Trang {page}",
+    "cardsLabel": "Danh sách bug",
+    "searchShort": "Tìm tiêu đề, mã {key}-12…"
   },
   "search": {
     "placeholder": "Tìm bug trong mọi dự án…",

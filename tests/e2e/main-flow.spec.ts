@@ -73,7 +73,7 @@ test('tạo dự án → log bug có ảnh → tìm "tran chu" → export xlsx +
   await search.press('Enter')
   await expect(page).toHaveURL(/q=tran\+chu/)
   await expect(page.locator('tbody tr')).toHaveCount(1)
-  await expect(page.getByText(`${key}-1`)).toBeVisible()
+  await expect(page.locator('tbody').getByText(`${key}-1`)).toBeVisible()
 
   // Ctrl+K toàn cục
   await page.keyboard.press('Control+k')

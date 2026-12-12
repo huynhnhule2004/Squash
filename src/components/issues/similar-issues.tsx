@@ -3,7 +3,7 @@
 // D48 — cảnh báo bug trùng khi đang gõ tiêu đề: debounce 400ms, chỉ gợi ý, không chặn lưu.
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
-import { CopyIcon, ExternalLinkIcon } from 'lucide-react'
+import { ExternalLinkIcon, TriangleAlertIcon } from 'lucide-react'
 import { ColorBadge } from '@/components/common/color-badge'
 import { api } from '@/lib/client/api'
 
@@ -45,27 +45,30 @@ export function SimilarIssues({ projectKey, title }: { projectKey: string; title
     <div
       role="status"
       aria-live="polite"
-      className="grid gap-1.5 rounded-md border border-amber-300/70 bg-amber-50 p-2.5 text-sm dark:border-amber-500/40 dark:bg-amber-950/40"
+      className="grid gap-2 rounded-lg border border-warning/60 bg-warning/15 p-3 text-sm"
     >
-      <div className="flex items-center gap-1.5 font-medium text-amber-900 dark:text-amber-200">
-        <CopyIcon className="size-4" aria-hidden />
+      <div className="flex items-center gap-1.5 font-medium text-warning-foreground dark:text-warning">
+        <TriangleAlertIcon className="size-4" aria-hidden />
         {t('similarTitle', { count: items.length })}
       </div>
-      <ul className="grid gap-1">
+      <ul className="grid gap-1 rounded-md bg-background/80 p-1">
         {items.map((s) => (
           <li key={s.number}>
             <a
               href={`/p/${projectKey}/${s.number}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex min-w-0 items-center gap-2 rounded px-1 py-0.5 hover:bg-amber-100 dark:hover:bg-amber-900/40"
+              className="group flex min-w-0 items-center gap-2 rounded px-2 py-1.5 hover:bg-muted"
             >
               <span className="shrink-0 font-mono text-xs text-muted-foreground">{s.code}</span>
               <span className="min-w-0 flex-1 truncate group-hover:underline">{s.title}</span>
               <ColorBadge color={s.status.color} className="shrink-0">
                 {s.status.name}
               </ColorBadge>
-              <ExternalLinkIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="flex shrink-0 items-center gap-1 text-xs font-medium">
+                {t('viewSimilar')}
+                <ExternalLinkIcon className="size-3 text-muted-foreground" aria-hidden />
+              </span>
             </a>
           </li>
         ))}

@@ -59,10 +59,10 @@ export function LogBugDialog({
           <PlusIcon /> {t('logBug')}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl" closeLabel={tAll('common.close')}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[760px]" closeLabel={tAll('common.close')}>
         <DialogHeader>
           <DialogTitle>{t('newTitle')}</DialogTitle>
-          <DialogDescription>{t('shortcutHint')}</DialogDescription>
+          <DialogDescription>{t('newSubtitle')}</DialogDescription>
         </DialogHeader>
         {!tpl ? (
           <div className="grid gap-3">
@@ -78,6 +78,7 @@ export function LogBugDialog({
             github={tpl.github}
             members={members}
             currentUserId={currentUserId}
+            modal
             onCancel={() => setOpen(false)}
             onCreated={(code, number) => {
               toast.success(t('created', { code }))

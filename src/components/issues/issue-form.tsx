@@ -15,7 +15,9 @@ import type { UploadedFile } from '@/components/fields/images-input'
 import { StatusSelect } from '@/components/fields/status-select'
 import { SimilarIssues } from './similar-issues'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Switch } from '@/components/ui/switch'
+import { CircleDotIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { ApiError, api, errorMessage } from '@/lib/client/api'
 import { buildValuesSchema } from '@/lib/fields/build-schema'
@@ -34,6 +36,7 @@ export function IssueForm({
   github,
   onCreated,
   onCancel,
+  modal = false,
 }: {
   projectKey: string
   fields: FieldLike[]
@@ -47,6 +50,8 @@ export function IssueForm({
   onCreated?: (code: string, number: number) => void
   /** Khi mở dạng modal: nút Huỷ đóng modal thay vì điều hướng */
   onCancel?: () => void
+  /** D56: bố cục modal (một cột) */
+  modal?: boolean
 }) {
   const t = useTranslations('issues')
   const tAll = useTranslations()
@@ -171,22 +176,130 @@ export function IssueForm({
 
   const titleReg = form.register('title')
   const titleValue = useWatch({ control: form.control, name: 'title' })
+  const errorCount = Object.keys(fieldErrors).length + (errors.title ? 1 : 0)
 
-  return (
-    <form
-      ref={formRef}
-      onSubmit={submitSave}
-      onKeyDown={onKeyDown}
-      onPaste={onPaste}
-      className="grid gap-5 rounded-lg border bg-card p-4 sm:p-6"
-      noValidate
-    >
+  // D56: trang rộng → form chính trái, cột phải (thuộc tính); modal → một cột, thuộc tính lưới 2 cột dưới tiêu đề.
+  // Cột phải gồm Trạng thái, Người được giao và các trường "ngắn" (SELECT / USER / DATE / CHECKBOX / NUMBER);
+  // trường chữ dài + ảnh nằm ở cột chính. Expected + Actual (nhận theo nhãn) đặt cạnh nhau.
+  const SIDE_TYPES = new Set(['SELECT', 'MULTISELECT', 'USER', 'DATE', 'CHECKBOX', 'NUMBER'])
+  const sideFields = fields.filter((f) => SIDE_TYPES.has(f.type))
+  const mainFields = fields.filter((f) => !SIDE_TYPES.has(f.type))
+  const expected = mainFields.find((f) => f.type === 'TEXTAREA' && /expect|mong đợi|kỳ vọng/i.test(f.label))
+  const actual = mainFields.find((f) => f.type === 'TEXTAREA' && /actual|thực tế/i.test(f.label))
+
+  const renderField = (f: FieldLike) => (
+    <FieldRow key={f.key} field={f} htmlFor={`v-${f.key}`} error={errText(fieldErrors[f.key])}>
+      <Controller
+        control={form.control}
+        name={`values.${f.key}`}
+        render={({ field }) => (
+          <FieldInput
+            field={f}
+            id={`v-${f.key}`}
+            value={field.value}
+            onChange={field.onChange}
+            invalid={!!fieldErrors[f.key]}
+            members={members}
+            projectKey={projectKey}
+            files={files}
+            onFilesAdded={(added) => setFiles((prev) => ({ ...prev, ...Object.fromEntries(added.map((a) => [a.id, a])) }))}
+            disabled={readOnly}
+          />
+        )}
+      />
+    </FieldRow>
+  )
+
+  const mainBlocks: React.ReactNode[] = []
+  for (const f of mainFields) {
+    if (expected && actual && (f === expected || f === actual)) {
+      if (f === (mainFields.indexOf(expected) < mainFields.indexOf(actual) ? expected : actual)) {
+        mainBlocks.push(
+          <div key="pair" className="grid gap-4 md:grid-cols-2">
+            {renderField(expected)}
+            {renderField(actual)}
+          </div>,
+        )
+      }
+      continue
+    }
+    mainBlocks.push(renderField(f))
+  }
+
+  const statusRow = (
+    <FieldRow field={{ label: t('status'), required: false }} htmlFor="issue-status">
+      <Controller
+        control={form.control}
+        name="statusId"
+        render={({ field }) => (
+          <StatusSelect id="issue-status" statuses={statuses} value={field.value} onChange={field.onChange} disabled={readOnly} />
+        )}
+      />
+    </FieldRow>
+  )
+  const assigneeRow = (
+    <Controller
+      control={form.control}
+      name="assigneeId"
+      render={({ field }) => (
+        <div className="grid gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="issue-assignee" className="text-sm font-medium">
+              {t('assignee')}
+            </label>
+            {field.value !== currentUserId && members.some((m) => m.id === currentUserId) && (
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="h-auto p-0 text-[13px]"
+                onClick={() => field.onChange(currentUserId)}
+                disabled={readOnly}
+              >
+                {t('assignToMe')}
+              </Button>
+            )}
+          </div>
+          <MemberSelect
+            id="issue-assignee"
+            value={field.value}
+            onChange={(v) => field.onChange(v ?? null)}
+            members={members}
+            disabled={readOnly}
+            placeholder={t('unassigned')}
+            avatars
+            className="sm:w-full"
+          />
+        </div>
+      )}
+    />
+  )
+  const githubRow = github?.connected && (
+    <label className="flex items-start gap-3 rounded-lg border bg-card p-3 text-sm">
+      <CircleDotIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="grid min-w-0 flex-1 gap-0.5">
+        <span className="font-medium">{tAll('github.createButton')}</span>
+        <span className="text-xs text-muted-foreground">{t('githubHint', { repo: github.repo ?? '' })}</span>
+      </span>
+      <Switch
+        checked={createOnGithub}
+        onCheckedChange={setCreateOnGithub}
+        disabled={readOnly}
+        aria-label={tAll('github.createOnLog', { repo: github.repo ?? '' })}
+      />
+    </label>
+  )
+
+  const titleBlock = (
+    <div className="grid gap-2">
       <FieldRow field={{ label: t('title'), required: true }} htmlFor="issue-title" error={errText(errors.title)}>
         <Input
           id="issue-title"
           autoFocus
           aria-invalid={!!errors.title}
           disabled={readOnly}
+          placeholder={t('titlePlaceholder')}
+          className="h-10 text-[15px] md:text-[15px]"
           {...titleReg}
           ref={(el) => {
             titleReg.ref(el)
@@ -195,93 +308,72 @@ export function IssueForm({
         />
       </FieldRow>
       {!readOnly && <SimilarIssues projectKey={projectKey} title={titleValue ?? ''} />}
+    </div>
+  )
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FieldRow field={{ label: t('status'), required: false }} htmlFor="issue-status">
-          <Controller
-            control={form.control}
-            name="statusId"
-            render={({ field }) => (
-              <StatusSelect id="issue-status" statuses={statuses} value={field.value} onChange={field.onChange} disabled={readOnly} />
-            )}
-          />
-        </FieldRow>
-        <FieldRow field={{ label: t('assignee'), required: false }} htmlFor="issue-assignee">
-          <Controller
-            control={form.control}
-            name="assigneeId"
-            render={({ field }) => (
-              <div className="flex items-center gap-2">
-                <MemberSelect
-                  id="issue-assignee"
-                  value={field.value}
-                  onChange={(v) => field.onChange(v ?? null)}
-                  members={members}
-                  disabled={readOnly}
-                  placeholder={t('unassigned')}
-                  className="sm:w-full"
-                />
-                {field.value !== currentUserId && members.some((m) => m.id === currentUserId) && (
-                  <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => field.onChange(currentUserId)} disabled={readOnly}>
-                    {t('assignToMe')}
-                  </Button>
-                )}
-              </div>
-            )}
-          />
-        </FieldRow>
-      </div>
-
-      {fields.map((f) => (
-        <FieldRow key={f.key} field={f} htmlFor={`v-${f.key}`} error={errText(fieldErrors[f.key])}>
-          <Controller
-            control={form.control}
-            name={`values.${f.key}`}
-            render={({ field }) => (
-              <FieldInput
-                field={f}
-                id={`v-${f.key}`}
-                value={field.value}
-                onChange={field.onChange}
-                invalid={!!fieldErrors[f.key]}
-                members={members}
-                projectKey={projectKey}
-                files={files}
-                onFilesAdded={(added) => setFiles((prev) => ({ ...prev, ...Object.fromEntries(added.map((a) => [a.id, a])) }))}
-                disabled={readOnly}
-              />
-            )}
-          />
-        </FieldRow>
-      ))}
-
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-        {github?.connected && (
-          <label className="mr-auto flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={createOnGithub}
-              onCheckedChange={(c) => setCreateOnGithub(c === true)}
-              disabled={readOnly}
-            />
-            <span>{tAll('github.createOnLog', { repo: github.repo ?? '' })}</span>
-          </label>
-        )}
-        {onCancel ? (
-          <Button type="button" variant="ghost" onClick={onCancel}>
-            {tAll('common.cancel')}
-          </Button>
+  const footer = (
+    <div
+      className={cn(
+        'flex items-center gap-2 border-t bg-background/95 py-3 backdrop-blur',
+        modal ? 'sticky -bottom-6 -mx-6 mt-2 px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom))]' : 'sticky bottom-0 z-20 -mx-4 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6',
+      )}
+    >
+      <span className="mr-auto min-w-0 text-xs text-muted-foreground" aria-live="polite">
+        {errorCount > 0 ? (
+          <span className="font-medium text-destructive">{t('fixErrors', { count: errorCount })}</span>
         ) : (
-          <Button type="button" variant="ghost" asChild>
-            <Link href={`/p/${projectKey}`}>{tAll('common.cancel')}</Link>
-          </Button>
+          <span className="hidden sm:inline">{t('requiredNote')}</span>
         )}
-        <Button type="button" variant="outline" disabled={isSubmitting || readOnly} onClick={submitNew}>
-          {t('saveAndNew')}
+      </span>
+      {onCancel ? (
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          {tAll('common.cancel')}
         </Button>
-        <Button type="submit" disabled={isSubmitting || readOnly}>
-          {t('save')} <kbd className="ml-1 hidden rounded bg-primary-foreground/20 px-1 text-[10px] sm:inline">Ctrl+↵</kbd>
+      ) : (
+        <Button type="button" variant="ghost" asChild>
+          <Link href={`/p/${projectKey}`}>{tAll('common.cancel')}</Link>
         </Button>
-      </div>
+      )}
+      <Button type="button" variant="outline" className="hidden sm:inline-flex" disabled={isSubmitting || readOnly} onClick={submitNew}>
+        {t('saveAndNew')}
+      </Button>
+      <Button type="submit" disabled={isSubmitting || readOnly}>
+        {t('saveBug')}
+        <kbd className="ml-1 hidden rounded bg-primary-foreground/20 px-1 font-mono text-[10px] sm:inline coarse:hidden">Ctrl ↵</kbd>
+      </Button>
+    </div>
+  )
+
+  return (
+    <form ref={formRef} onSubmit={submitSave} onKeyDown={onKeyDown} onPaste={onPaste} className="grid gap-5" noValidate>
+      {modal ? (
+        <>
+          {titleBlock}
+          <div className="grid gap-4 sm:grid-cols-2 [&_[data-slot=select-trigger]]:w-full">
+            {statusRow}
+            {assigneeRow}
+            {sideFields.map(renderField)}
+          </div>
+          {mainBlocks}
+          {githubRow}
+        </>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="grid min-w-0 content-start gap-5">
+            {titleBlock}
+            {mainBlocks}
+          </div>
+          <aside className="grid content-start gap-3 lg:sticky lg:top-16 lg:self-start">
+            <div className="grid gap-4 rounded-lg border bg-card p-4 [&_[data-slot=select-trigger]]:w-full [&_input[type=date]]:w-full">
+              {statusRow}
+              {assigneeRow}
+              {sideFields.map(renderField)}
+            </div>
+            {githubRow}
+          </aside>
+        </div>
+      )}
+      {footer}
     </form>
   )
 }

@@ -345,7 +345,14 @@
     "addImage": "Add image / paste Ctrl+V",
     "actualLabel": "Actual",
     "zoomImage": "Zoom {name}",
-    "expectedLabel": "Expected"
+    "expectedLabel": "Expected",
+    "newSubtitle": "Ctrl Enter to save · Ctrl V to paste images",
+    "titlePlaceholder": "Short: what is wrong, where — e.g. \"Sign-up button text overflows on iPhone SE\"",
+    "requiredNote": "Fields marked * are required",
+    "fixErrors": "{count, plural, one {# field needs fixing} other {# fields need fixing}}",
+    "viewSimilar": "View",
+    "githubHint": "Open an issue in {repo} and link it to this bug",
+    "saveBug": "Save bug"
   },
   "activity": {
     "CREATED": "{actor} created the bug",

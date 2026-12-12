@@ -345,7 +345,14 @@
     "addImage": "Thêm ảnh / dán Ctrl+V",
     "actualLabel": "Thực tế",
     "zoomImage": "Phóng to {name}",
-    "expectedLabel": "Mong đợi"
+    "expectedLabel": "Mong đợi",
+    "newSubtitle": "Ctrl Enter để lưu · Ctrl V để dán ảnh vào trường ảnh",
+    "titlePlaceholder": "Ngắn gọn: cái gì sai, ở đâu — vd \"Nút Đăng ký tràn chữ trên iPhone SE\"",
+    "requiredNote": "Các trường có * là bắt buộc",
+    "fixErrors": "{count, plural, other {Còn # trường cần sửa}}",
+    "viewSimilar": "Xem",
+    "githubHint": "Mở issue ở {repo} và liên kết với bug này",
+    "saveBug": "Lưu bug"
   },
   "activity": {
     "CREATED": "{actor} đã tạo bug",

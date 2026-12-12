@@ -4,10 +4,12 @@
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { CheckCircle2Icon, CheckIcon, FileSpreadsheetIcon, Loader2Icon } from 'lucide-react'
+import { CheckCircle2Icon, CircleXIcon, FileSpreadsheetIcon, Loader2Icon, CheckIcon } from 'lucide-react'
 import { ColorBadge } from '@/components/common/color-badge'
+import { Confirm } from '@/components/common/confirm'
+import { ProgressBar } from '@/components/common/progress-bar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -16,8 +18,10 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { api, errorMessage } from '@/lib/client/api'
+import { notifyJobsChanged, useJob, type JobDto } from '@/lib/client/jobs'
 import { NEW_FIELD, SKIP, isSys, sys } from '@/lib/excel/suggest'
 import { FIELD_TYPES, type FieldType } from '@/lib/fields/types'
+import { isIndeterminate, jobPercent } from '@/lib/jobs/progress'
 import { cn } from '@/lib/utils'
 import type { ImportMapping } from '@/lib/validators/import'
 
@@ -71,6 +75,27 @@ export function ImportWizard({
   const [presetName, setPresetName] = useState('')
   const [done, setDone] = useState<{ batchId: string; created: number; skipped: number } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  // D57: import chạy nền — id của job đang theo dõi
+  const [jobId, setJobId] = useState<string | null>(null)
+  const { job } = useJob(jobId, {
+    // Xong → màn "xong"; lỗi / huỷ → ImportProgress hiện thông báo + "Thử lại"
+    onFinish: (j) => {
+      if (j.status !== 'DONE' || !j.importResult) return
+      setDone(j.importResult)
+      setJobId(null)
+      router.refresh()
+    },
+  })
+
+  // Quay lại trang khi đợt import trước còn chạy → hiện lại tiến độ
+  useEffect(() => {
+    const ctrl = new AbortController()
+    api<{ job: JobDto | null }>(`${base}/active`, { signal: ctrl.signal })
+      .then((r) => r.job && setJobId((cur) => cur ?? r.job!.id))
+      .catch(() => undefined)
+    return () => ctrl.abort()
+  }, [base])
+
 
   const sel = () => ({
     keepColumns: mode === 'keep',
@@ -175,11 +200,11 @@ export function ImportWizard({
   async function commit() {
     setBusy(true)
     try {
-      const r = await api<{ batchId: string; created: number; skipped: number }>(`${base}/commit`, {
+      const r = await api<{ jobId: string }>(`${base}/commit`, {
         body: { ...sel(), onError, ...(presetName.trim() ? { presetName: presetName.trim() } : {}) },
       })
-      setDone(r)
-      router.refresh()
+      setJobId(r.jobId)
+      notifyJobsChanged()
     } catch (e) {
       toast.error(errorMessage(e, tAll))
     } finally {
@@ -200,6 +225,10 @@ export function ImportWizard({
     if (target === NEW_FIELD) return t('newField')
     if (isSys(target)) return tAll(`issues.${target.slice(6)}`)
     return fields.find((f) => f.key === target)?.label ?? target
+  }
+
+  if (jobId) {
+    return <ImportProgress job={job} fallbackFile={parsed?.fileName ?? ''} onReset={() => setJobId(null)} />
   }
 
   if (done) {
@@ -732,6 +761,87 @@ export function ImportWizard({
           </div>
         </section>
       )}
+    </div>
+  )
+}
+
+/** D57 — tiến độ import chạy nền: %, số bug đã ghi / tổng, pha hiện tại, huỷ; lỗi / huỷ thì cho quay lại bước 4. */
+function ImportProgress({ job, fallbackFile, onReset }: { job: JobDto | null; fallbackFile: string; onReset: () => void }) {
+  const t = useTranslations('import')
+  const tJobs = useTranslations('jobs')
+  const tAll = useTranslations()
+  const [canceling, setCanceling] = useState(false)
+  const file = job?.label || fallbackFile
+
+  if (job && (job.status === 'FAILED' || job.status === 'CANCELED')) {
+    const failed = job.status === 'FAILED'
+    const msg = failed && job.error ? (tAll.has(job.error.key) ? tAll(job.error.key, job.error.params) : job.error.key) : ''
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-lg border bg-card px-6 py-12 text-center" role="alert">
+        <CircleXIcon className={cn('size-10', failed ? 'text-destructive' : 'text-muted-foreground')} />
+        <p className="text-lg font-medium">{failed ? t('failedTitle') : t('canceledMsg')}</p>
+        {failed && (
+          <p className="max-w-lg text-sm text-muted-foreground">
+            {msg}
+            {msg ? ' ' : ''}
+            {t('failedHint')}
+          </p>
+        )}
+        <Button onClick={onReset}>{t('tryAgain')}</Button>
+      </div>
+    )
+  }
+
+  const pct = job ? jobPercent(job) : 0
+  const indeterminate = !job || isIndeterminate(job)
+  const phase = !job || job.status === 'QUEUED' ? tJobs('queued') : tAll.has(`jobs.phase_${job.phase}`) ? tJobs(`phase_${job.phase}`) : ''
+  const counting = job?.phase === 'writing' && job.total > 0
+  const cancelRequested = canceling || job?.cancelRequested
+
+  async function cancel() {
+    if (!job) return
+    setCanceling(true)
+    try {
+      await api(`/api/jobs/${job.id}`, { method: 'PATCH', body: { action: 'cancel' } })
+      notifyJobsChanged()
+    } catch (e) {
+      setCanceling(false)
+      toast.error(errorMessage(e, tAll))
+    }
+  }
+
+  return (
+    <div className="grid gap-4 rounded-lg border bg-card px-6 py-8" data-testid="import-progress">
+      <div className="flex items-start gap-3">
+        <Loader2Icon className="mt-0.5 size-5 shrink-0 animate-spin text-primary" />
+        <div className="grid min-w-0 gap-1">
+          <p className="font-medium break-words">{t('progressTitle', { file })}</p>
+          <p className="text-sm text-muted-foreground">{t('progressHint')}</p>
+        </div>
+      </div>
+      <div className="grid gap-1.5">
+        <ProgressBar value={pct} indeterminate={indeterminate} label={phase} className="h-3" />
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="text-muted-foreground" aria-live="polite">
+            {cancelRequested ? tJobs('canceling') : phase}
+            {counting && !cancelRequested ? ` ${tJobs('counter', { done: job!.progress, total: job!.total })}` : ''}
+          </span>
+          {!indeterminate && <span className="font-medium tabular-nums">{t('progressPercent', { percent: pct })}</span>}
+        </div>
+      </div>
+      <div className="flex justify-end">
+        <Confirm
+          trigger={
+            <Button variant="outline" disabled={!job || cancelRequested}>
+              {t('cancelImport')}
+            </Button>
+          }
+          title={t('cancelImport')}
+          description={t('cancelConfirm')}
+          confirmLabel={t('cancelImport')}
+          onConfirm={cancel}
+        />
+      </div>
     </div>
   )
 }

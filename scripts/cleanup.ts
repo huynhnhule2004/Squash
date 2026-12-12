@@ -4,10 +4,12 @@ import 'dotenv/config'
 import { prisma } from '../src/lib/db'
 import { cleanupOrphanAttachments } from '../src/lib/services/attachments'
 import { cleanupImportFiles } from '../src/lib/services/import'
+import { cleanupJobs } from '../src/lib/services/jobs'
 
 async function main() {
   const att = await cleanupOrphanAttachments()
   await cleanupImportFiles()
+  await cleanupJobs()
   console.log(`cleanup OK: xoá ${att} ảnh mồ côi; file import quá hạn đã dọn`)
 }
 

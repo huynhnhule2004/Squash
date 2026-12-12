@@ -304,7 +304,12 @@
     "importFormat": "Only .xlsx, .csv or .docx files are accepted",
     "importFileExpired": "The import file has expired (24 hours). Please upload it again.",
     "importNoTitle": "No title",
-    "importTooLarge": "File is too large to import (max 20,000 rows, 200 columns, 50 sheets, 500 images)"
+    "importTooLarge": "File is too large to import (max 20,000 rows, 200 columns, 50 sheets, 500 images)",
+    "importRunning": "Another import is running in this project — wait for it to finish or cancel it first",
+    "tooManyJobs": "You already have {max} exports being prepared — try again when they finish",
+    "jobStillRunning": "This job is still running and cannot be dismissed",
+    "exportExpired": "The export file has expired (kept for 24 hours) — please export again",
+    "jobInterrupted": "Interrupted by a server restart — partial data was rolled back, please run it again"
   },
   "issues": {
     "title": "Title",
@@ -449,7 +454,8 @@
     "pageSize": "Rows per page",
     "goPage": "Page {page}",
     "cardsLabel": "Bug list",
-    "searchShort": "Search title, code {key}-12…"
+    "searchShort": "Search title, code {key}-12…",
+    "exportDocx": "Word (.docx) — with images"
   },
   "search": {
     "placeholder": "Search bugs in all projects…",
@@ -470,7 +476,9 @@
     "colAssignee": "Assignee",
     "colReporter": "Reporter",
     "colCreatedAt": "Created",
-    "emptySheet": "(Empty)"
+    "emptySheet": "(Empty)",
+    "docSubtitle": "{count} bugs · exported {date}",
+    "docImagesLinked": "{count} images / videos were not embedded (over {max} images or 200MB, or videos) — linked to Squash instead."
   },
   "import": {
     "originalAssignee": "Original assignee",
@@ -538,7 +546,16 @@
     "modeKeepHint": "Every column becomes a field with the same name, in the same order — no column is dropped (an existing field with that name is reused). Title / Status columns go to the system columns.",
     "modeMatch": "Match to existing template fields",
     "modeMatchHint": "Auto-match columns to the template’s fields (e.g. \"Severity\" → Priority). Unmatched columns are skipped unless you create new fields.",
-    "wordHint": "Word files: one block of \"- Field: value\" lines per bug (starting with a heading or \"Bug 1: …\", or one 2-column table per bug). Images inside a block are attached to that bug."
+    "wordHint": "Word files: one block of \"- Field: value\" lines per bug (starting with a heading or \"Bug 1: …\", or one 2-column table per bug). Images inside a block are attached to that bug.",
+    "progressTitle": "Importing {file}",
+    "progressHint": "The import runs in the background — you can leave this page; you will be notified in the Import / Export icon at the top.",
+    "progressPercent": "{percent}%",
+    "cancelImport": "Cancel import",
+    "cancelConfirm": "Cancel this import? Bugs already written by it will be removed.",
+    "canceledMsg": "Import canceled — no bugs were added",
+    "failedTitle": "Import failed",
+    "failedHint": "No bugs were added (anything written was rolled back).",
+    "tryAgain": "Try again"
   },
   "github": {
     "title": "GitHub Issues",
@@ -697,5 +714,36 @@
     "tabAll": "All",
     "tabUnread": "Unread · {count}",
     "emptyUnread": "You are all caught up"
+  },
+  "jobs": {
+    "open": "Background jobs",
+    "openActive": "Background jobs ({count} running)",
+    "title": "Import / Export",
+    "empty": "No jobs in the last 24 hours",
+    "loadError": "Could not load jobs",
+    "import": "Import",
+    "export": "Export",
+    "queued": "Waiting…",
+    "phase_reading": "Reading file…",
+    "phase_preparing": "Preparing fields / statuses…",
+    "phase_writing": "Writing bugs",
+    "phase_collecting": "Collecting bugs",
+    "phase_building": "Building file…",
+    "counter": "{done}/{total}",
+    "done": "Done",
+    "failed": "Failed",
+    "canceled": "Canceled",
+    "canceling": "Canceling, rolling back…",
+    "cancel": "Cancel",
+    "dismiss": "Dismiss",
+    "download": "Download",
+    "viewBatch": "View imported bugs",
+    "importDone": "Imported {created} bugs into {project}",
+    "importFailed": "Import into {project} failed",
+    "exportReady": "Export of {project} is ready ({count} bugs)",
+    "exportFailed": "Export of {project} failed",
+    "exportQueued": "Preparing the export — keep working, it will download automatically",
+    "exportedCount": "{count} bugs",
+    "phase_images": "Loading images"
   }
 }

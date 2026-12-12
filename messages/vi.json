@@ -304,7 +304,12 @@
     "importFormat": "Chỉ nhận file .xlsx, .csv hoặc .docx",
     "importFileExpired": "File import đã hết hạn (24 giờ). Hãy tải lên lại.",
     "importNoTitle": "Không có tiêu đề",
-    "importTooLarge": "File quá lớn để import (tối đa 20.000 dòng, 200 cột, 50 sheet, 500 ảnh)"
+    "importTooLarge": "File quá lớn để import (tối đa 20.000 dòng, 200 cột, 50 sheet, 500 ảnh)",
+    "importRunning": "Dự án đang có một đợt import chạy — chờ xong hoặc huỷ đợt đó trước",
+    "tooManyJobs": "Bạn đang có {max} file export đang chuẩn bị — chờ xong rồi thử lại",
+    "jobStillRunning": "Việc này đang chạy, chưa ẩn được",
+    "exportExpired": "File export đã hết hạn (giữ 24 giờ) — export lại nhé",
+    "jobInterrupted": "Bị gián đoạn do máy chủ khởi động lại — dữ liệu dở dang đã được hoàn tác, hãy chạy lại"
   },
   "issues": {
     "title": "Tiêu đề",
@@ -449,7 +454,8 @@
     "pageSize": "Số dòng mỗi trang",
     "goPage": "Trang {page}",
     "cardsLabel": "Danh sách bug",
-    "searchShort": "Tìm tiêu đề, mã {key}-12…"
+    "searchShort": "Tìm tiêu đề, mã {key}-12…",
+    "exportDocx": "Word (.docx) — kèm ảnh"
   },
   "search": {
     "placeholder": "Tìm bug trong mọi dự án…",
@@ -470,7 +476,9 @@
     "colAssignee": "Người được giao",
     "colReporter": "Người tạo",
     "colCreatedAt": "Ngày tạo",
-    "emptySheet": "(Trống)"
+    "emptySheet": "(Trống)",
+    "docSubtitle": "{count} bug · xuất ngày {date}",
+    "docImagesLinked": "Có {count} ảnh / video không nhúng (vượt {max} ảnh hoặc 200MB, hoặc là video) — đã ghi link về Squash."
   },
   "import": {
     "originalAssignee": "Người được giao gốc",
@@ -538,7 +546,16 @@
     "modeKeepHint": "Mỗi cột trong file thành một trường cùng tên, đúng thứ tự, không bỏ cột nào (trùng tên trường có sẵn thì dùng luôn). Riêng cột Tiêu đề / Trạng thái vào cột hệ thống.",
     "modeMatch": "Ghép vào trường có sẵn của template",
     "modeMatchHint": "Tự ghép cột vào trường template đang có (vd \"Mức độ\" → Priority). Cột không khớp sẽ bị bỏ qua nếu không chọn tạo trường mới.",
-    "wordHint": "File Word: mỗi bug một khối \"- Trường: giá trị\" (bắt đầu bằng tiêu đề hoặc \"Bug 1: …\", hoặc mỗi bug một bảng 2 cột). Ảnh trong khối được gắn vào bug đó."
+    "wordHint": "File Word: mỗi bug một khối \"- Trường: giá trị\" (bắt đầu bằng tiêu đề hoặc \"Bug 1: …\", hoặc mỗi bug một bảng 2 cột). Ảnh trong khối được gắn vào bug đó.",
+    "progressTitle": "Đang import {file}",
+    "progressHint": "Import chạy nền — bạn có thể rời trang này, xong sẽ có thông báo ở biểu tượng Import / Export trên cùng.",
+    "progressPercent": "{percent}%",
+    "cancelImport": "Huỷ import",
+    "cancelConfirm": "Huỷ đợt import này? Các bug đã ghi của đợt sẽ bị xoá.",
+    "canceledMsg": "Đã huỷ import — không có bug nào được thêm",
+    "failedTitle": "Import không thành công",
+    "failedHint": "Không có bug nào được thêm (phần đã ghi đã được hoàn tác).",
+    "tryAgain": "Thử lại"
   },
   "github": {
     "title": "GitHub Issues",
@@ -697,5 +714,36 @@
     "tabAll": "Tất cả",
     "tabUnread": "Chưa đọc · {count}",
     "emptyUnread": "Đã đọc hết thông báo"
+  },
+  "jobs": {
+    "open": "Việc đang chạy nền",
+    "openActive": "Việc đang chạy nền ({count} đang chạy)",
+    "title": "Import / Export",
+    "empty": "Chưa có việc nào trong 24 giờ qua",
+    "loadError": "Không tải được danh sách việc",
+    "import": "Import",
+    "export": "Export",
+    "queued": "Đang chờ…",
+    "phase_reading": "Đang đọc file…",
+    "phase_preparing": "Đang chuẩn bị trường / trạng thái…",
+    "phase_writing": "Đang ghi bug",
+    "phase_collecting": "Đang lấy dữ liệu bug",
+    "phase_building": "Đang tạo file…",
+    "counter": "{done}/{total}",
+    "done": "Xong",
+    "failed": "Lỗi",
+    "canceled": "Đã huỷ",
+    "canceling": "Đang huỷ, hoàn tác phần đã ghi…",
+    "cancel": "Huỷ",
+    "dismiss": "Ẩn",
+    "download": "Tải file",
+    "viewBatch": "Xem bug vừa import",
+    "importDone": "Import xong {created} bug vào {project}",
+    "importFailed": "Import vào {project} lỗi",
+    "exportReady": "File export {project} đã sẵn sàng ({count} bug)",
+    "exportFailed": "Export {project} lỗi",
+    "exportQueued": "Đang chuẩn bị file export — bạn cứ làm việc khác, xong sẽ tự tải về",
+    "exportedCount": "{count} bug",
+    "phase_images": "Đang lấy ảnh"
   }
 }

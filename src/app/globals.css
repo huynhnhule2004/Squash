@@ -175,3 +175,12 @@
   body { @apply bg-background text-foreground font-sans antialiased; font-size: 14px; line-height: 1.55; }
   .font-mono { font-feature-settings: "zero" 0, "calt" 0; letter-spacing: 0; }
 }
+
+/* D57: thanh tiến trình "không xác định" (đọc file / dựng file) */
+@keyframes squash-indeterminate {
+  0% { left: -33%; }
+  100% { left: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [role="progressbar"] > div { animation-duration: 3s !important; }
+}

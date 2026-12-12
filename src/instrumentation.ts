@@ -7,8 +7,16 @@ export async function register() {
   try {
     const { cleanupOrphanAttachments } = await import('@/lib/services/attachments')
     const { cleanupImportFiles } = await import('@/lib/services/import')
-    await Promise.all([cleanupOrphanAttachments(), cleanupImportFiles()])
+    const { cleanupJobs } = await import('@/lib/services/jobs')
+    await Promise.all([cleanupOrphanAttachments(), cleanupImportFiles(), cleanupJobs()])
   } catch (e) {
     console.error('[squash] cleanup lúc khởi động lỗi (bỏ qua):', e)
+  }
+  // D57: runner việc nền (import / export) — hàng đợi trong Postgres
+  try {
+    const { startJobRunner } = await import('@/lib/jobs/runner')
+    startJobRunner()
+  } catch (e) {
+    console.error('[squash] không khởi động được runner việc nền:', e)
   }
 }

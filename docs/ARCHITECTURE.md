@@ -68,7 +68,7 @@ Bản thiết kế chung mà mọi phiên AI phải theo. Khi cần thêm module
 │       │   ├── users.ts     projects.ts members.ts  invites.ts
 │       │   ├── fields.ts    statuses.ts templates.ts
 │       │   ├── issues.ts    comments.ts activities.ts attachments.ts
-│       │   ├── search.ts    import.ts   export.ts
+│       │   ├── search.ts    import.ts   export.ts   jobs.ts   # jobs: việc nền import/export (D57)
 │       ├── validators/                   # zod schema cho input API (tĩnh)
 │       ├── fields/                       # Registry FieldType — xem dưới
 │       │   ├── registry.ts
@@ -77,6 +77,8 @@ Bản thiết kế chung mà mọi phiên AI phải theo. Khi cần thêm module
 │       ├── search/normalize.ts           # bỏ dấu tiếng Việt (có đ→d), lowercase
 │       ├── storage/{index,local,s3}.ts   # put/get/delete/url — đổi backend bằng env
 │       ├── excel/{read,write,suggest}.ts # exceljs, gợi ý map cột
+│       ├── docx/{read,write,image-size}.ts # D51 import Word; D58 export Word kèm ảnh
+│       ├── jobs/{runner,progress}.ts     # D57: runner việc nền (instrumentation) + quy đổi % tiến độ
 │       └── templates/{web-qa,qa-dev-handoff,bug-report,blank}.json   # nhãn { vi, en } (D24)
 └── tests/
     ├── unit/                             # Vitest — lib/*, services/*

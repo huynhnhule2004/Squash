@@ -38,6 +38,7 @@ model User {
   postComments    PostComment[]
   postReads       PostRead[]
   notifications   Notification[]  @relation("NotificationUser")
+  backgroundJobs  BackgroundJob[]
   notificationsBy Notification[]  @relation("NotificationActor")
 }
 
@@ -87,6 +88,7 @@ model Project {
   importFiles   ImportFile[]
   posts         Post[]
   notifications Notification[]
+  jobs          BackgroundJob[]
 }
 
 enum Role {
@@ -304,6 +306,47 @@ model ImportFile {
   uploader User    @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
 
   @@index([projectId])
+}
+
+// D57 — việc chạy nền (import / export): hàng đợi trong Postgres, runner trong tiến trình Node
+enum JobType {
+  IMPORT
+  EXPORT
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELED
+}
+
+model BackgroundJob {
+  id              String    @id @default(cuid())
+  type            JobType
+  status          JobStatus @default(QUEUED)
+  projectId       String
+  userId          String
+  input           Json
+  result          Json? // DONE: kết quả; đang chạy import: thông tin để hoàn tác (batchId, trường / trạng thái mới)
+  error           Json? // { key, params? } — key i18n
+  phase           String? // reading | preparing | writing | collecting | building
+  progress        Int       @default(0)
+  total           Int       @default(0)
+  cancelRequested Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  startedAt       DateTime?
+  heartbeatAt     DateTime?
+  finishedAt      DateTime?
+  dismissedAt     DateTime?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@index([projectId, type, status])
 }
 
 // ─── Tri thức dự án (D50) ─────────────────────────────────────────────────────

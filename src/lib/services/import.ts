@@ -477,17 +477,53 @@ export async function previewImport(actor: Actor, key: string, sel: ImportSelect
   }
 }
 
+/** Thông tin để hoàn tác một đợt import dở dang (lỗi giữa chừng / huỷ / server tắt đột ngột) — D57. */
+export type ImportUndo = {
+  projectId: string
+  batchId: string
+  firstNumber: number
+  count: number
+  createdFieldKeys: string[]
+  createdStatusIds: string[]
+  optionSnapshots: { id: string; options: Prisma.InputJsonValue | null }[]
+}
+
+export type ImportPhase = 'reading' | 'preparing' | 'writing'
+
+/** Móc theo dõi tiến độ khi chạy nền (D57). Gọi trực tiếp (test) thì bỏ trống. */
+export type ImportHooks = {
+  onPhase?: (phase: ImportPhase, total: number) => Promise<void>
+  onProgress?: (done: number, total: number) => Promise<void>
+  /** Gọi ngay sau bước chuẩn bị (đã tạo trường / trạng thái, giữ số bug) — lưu lại để hoàn tác nếu server chết giữa chừng */
+  onPrepared?: (undo: ImportUndo) => Promise<void>
+  isCanceled?: () => Promise<boolean>
+  chunkSize?: number
+}
+
+export class ImportCanceledError extends Error {
+  constructor() {
+    super('import canceled')
+    this.name = 'ImportCanceledError'
+  }
+}
+
+export const IMPORT_CHUNK = 200
+
 /**
- * Nhập thật (SPEC §4.7 + D1, D3, D8): ảnh lên storage TRƯỚC transaction; lỗi thì xoá storage key đã ghi.
- * Một transaction: tạo trường / option mới → issueCounter += N → Issue (importBatchId, searchText) → Attachment → Activity IMPORTED
- * → Comment cho người không khớp thành viên.
+ * Nhập thật (SPEC §4.7 + D1, D3, D8, D57).
+ * 1. Chuẩn bị (1 transaction ngắn): tạo trường / option / trạng thái mới, giữ trước N số bug (issueCounter += N).
+ * 2. Ghi theo từng chunk (mặc định 200 bug / transaction): ảnh lên storage TRƯỚC (D8) → Issue (importBatchId, searchText)
+ *    → Attachment → Activity IMPORTED → Comment cho người không khớp thành viên. Báo tiến độ sau mỗi chunk.
+ * 3. Lỗi / huỷ ở bất kỳ bước nào → hoàn tác cả đợt (undoImport) — vẫn "được cả hoặc không có gì".
  */
 export async function commitImport(
   actor: Actor,
   key: string,
   input: ImportCommitInput & { labels?: { originalAssignee: string } },
+  hooks: ImportHooks = {},
 ) {
   const { project } = await requireOwner(actor, key, { write: true })
+  await hooks.onPhase?.('reading', 0)
   const { file, sheets } = await loadFile(project.id, input.fileId)
   const ctx = await projectCtx(project.id)
   const { rows, headers } = collectRows(sheets, input)
@@ -504,30 +540,23 @@ export async function commitImport(
   // onError = blank: bỏ giá trị lỗi (đã không có trong values) — giữ dòng
   const skipped = built.length - accepted.length
   const batchId = randomUUID().replace(/-/g, '').slice(0, 24)
+  const chunkSize = Math.max(1, hooks.chunkSize ?? IMPORT_CHUNK)
 
-  // D8: ghi ảnh trước transaction
-  const written: { key: string; mime: string; size: number; bi: number }[] = []
+  if (await hooks.isCanceled?.()) throw new ImportCanceledError()
+  await hooks.onPhase?.('preparing', accepted.length)
+
+  let undo: ImportUndo | null = null
   try {
-    if (imageField) {
-      for (let bi = 0; bi < accepted.length; bi++) {
-        for (const img of accepted[bi].row.images) {
-          if (img.data.length > MAX_UPLOAD_BYTES) continue
-          // Chỉ nhận ảnh đúng magic bytes (giống upload) — không tin đuôi file trong zip
-          const mime = sniffMime(img.data)
-          if (!mime || mime === 'video/mp4') continue
-          const k = `attachments/${project.id}/${randomUUID().replace(/-/g, '')}.${mime.split('/')[1] === 'jpeg' ? 'jpg' : mime.split('/')[1]}`
-          await storage().put(k, img.data, mime)
-          written.push({ key: k, mime, size: img.data.length, bi })
-        }
-      }
-    }
-
-    const result = await prisma.$transaction(
+    // ── 1. Chuẩn bị ───────────────────────────────────────────────────────────
+    const prep = await prisma.$transaction(
       async (tx) => {
+        const createdFieldKeys: string[] = []
+        const createdStatusIds: string[] = []
+        const optionSnapshots: ImportUndo['optionSnapshots'] = []
         // Trường mới
         let order = (await tx.templateField.aggregate({ where: { projectId: project.id }, _max: { order: true } }))._max.order ?? -1
         // D46: tạo theo THỨ TỰ CỘT trong file (newKeys đã theo thứ tự headers)
-        for (const [h, k] of headers.filter((x) => newKeys[x]).map((x) => [x, newKeys[x]] as const)) {
+        for (const k of headers.filter((x) => newKeys[x]).map((x) => newKeys[x])) {
           const f = fields.find((x) => x.key === k)!
           await tx.templateField.create({
             data: {
@@ -541,7 +570,7 @@ export async function commitImport(
               showInList: true,
             },
           })
-          void h
+          createdFieldKeys.push(k)
         }
         // D46: giữ nguyên cột của file → mọi trường có sẵn mà file có cột tương ứng đều hiện ở danh sách
         if (input.keepColumns) {
@@ -570,7 +599,10 @@ export async function commitImport(
         for (const f of ctx.fields) {
           const v = fields.find((x) => x.key === f.key)
           if (!v || !fieldDef(f.type).hasOptions || v.options.length === f.options.length) continue
-          await tx.templateField.update({ where: { id: (f as FieldLike & { id: string }).id }, data: { options: v.options } })
+          const id = (f as FieldLike & { id: string }).id
+          const before = await tx.templateField.findUnique({ where: { id }, select: { options: true } })
+          optionSnapshots.push({ id, options: (before?.options ?? null) as Prisma.InputJsonValue | null })
+          await tx.templateField.update({ where: { id }, data: { options: v.options } })
         }
         // Trạng thái mới do wizard chọn "tạo mới" ở cột Trạng thái → tạo (nhóm OPEN) rồi thay id tạm
         const tempStatus = [...new Set(accepted.map((b) => b.statusId).filter((s) => s.startsWith(NEW_STATUS_PREFIX)))]
@@ -580,26 +612,92 @@ export async function commitImport(
           for (const temp of tempStatus) {
             const name = temp.slice(NEW_STATUS_PREFIX.length).trim() || 'Imported'
             const existing = await tx.status.findFirst({ where: { projectId: project.id, name: { equals: name, mode: 'insensitive' } } })
-            const s =
-              existing ??
-              (await tx.status.create({
+            let s = existing
+            if (!s) {
+              s = await tx.status.create({
                 data: { projectId: project.id, name, color: PALETTE[(sOrder + 1) % PALETTE.length], category: 'OPEN', order: ++sOrder },
-              }))
+              })
+              createdStatusIds.push(s.id)
+            }
             realId.set(temp, s.id)
           }
           for (const b of accepted) if (realId.has(b.statusId)) b.statusId = realId.get(b.statusId)!
         }
-
+        // Giữ trước N số bug liên tiếp — các chunk sau dùng first + i
         const p = await tx.project.update({
           where: { id: project.id },
           data: { issueCounter: { increment: accepted.length }, updatedAt: new Date() },
           select: { issueCounter: true },
         })
-        const first = p.issueCounter - accepted.length + 1
-        const memberName = (id: string) => ctx.members.find((m) => m.id === id)?.name
-        const now = Date.now()
-        const issueRows = accepted.map((b, i) => {
-          const number = first + i
+        return { firstNumber: p.issueCounter - accepted.length + 1, createdFieldKeys, createdStatusIds, optionSnapshots }
+      },
+      { timeout: 60_000, maxWait: 10_000 },
+    )
+    undo = { projectId: project.id, batchId, count: accepted.length, ...prep }
+    await hooks.onPrepared?.(undo)
+
+    // ── 2. Ghi theo chunk ─────────────────────────────────────────────────────
+    await hooks.onPhase?.('writing', accepted.length)
+    await hooks.onProgress?.(0, accepted.length)
+    const memberName = (id: string) => ctx.members.find((m) => m.id === id)?.name
+    const now = Date.now()
+    for (let start = 0; start < accepted.length; start += chunkSize) {
+      if (await hooks.isCanceled?.()) throw new ImportCanceledError()
+      const chunk = accepted.slice(start, start + chunkSize)
+      await writeChunk({ actor, project, file, fields, imageField, batchId, chunk, start, firstNumber: prep.firstNumber, now, memberName, labels: input.labels })
+      await hooks.onProgress?.(Math.min(accepted.length, start + chunk.length), accepted.length)
+    }
+
+    if (input.presetName) {
+      await prisma.importPreset.create({ data: { projectId: project.id, name: input.presetName, mapping: input.mapping as Prisma.InputJsonValue } })
+    }
+    // D3: xoá file tạm sau khi commit
+    await storage().delete(file.storageKey)
+    await prisma.importFile.delete({ where: { id: file.id } }).catch(() => {})
+    return { batchId, created: accepted.length, skipped, firstNumber: prep.firstNumber }
+  } catch (e) {
+    if (undo) await undoImport(undo).catch((err) => console.error('[squash] hoàn tác import lỗi:', err))
+    throw e
+  }
+}
+
+type ChunkCtx = {
+  actor: Actor
+  project: { id: string; key: string }
+  file: { fileName: string }
+  fields: FieldLike[]
+  imageField: FieldLike | undefined
+  batchId: string
+  chunk: BuiltRow[]
+  start: number
+  firstNumber: number
+  now: number
+  memberName: (id: string) => string | undefined
+  labels?: { originalAssignee: string }
+}
+
+/** Một chunk: ảnh lên storage trước (D8), rồi một transaction cho Issue + Attachment + Activity + Comment. */
+async function writeChunk(c: ChunkCtx) {
+  const { project, imageField, chunk } = c
+  const written: { key: string; mime: string; size: number; bi: number }[] = []
+  try {
+    if (imageField) {
+      for (let bi = 0; bi < chunk.length; bi++) {
+        for (const img of chunk[bi].row.images) {
+          if (img.data.length > MAX_UPLOAD_BYTES) continue
+          // Chỉ nhận ảnh đúng magic bytes (giống upload) — không tin đuôi file trong zip
+          const mime = sniffMime(img.data)
+          if (!mime || mime === 'video/mp4') continue
+          const k = `attachments/${project.id}/${randomUUID().replace(/-/g, '')}.${mime.split('/')[1] === 'jpeg' ? 'jpg' : mime.split('/')[1]}`
+          await storage().put(k, img.data, mime)
+          written.push({ key: k, mime, size: img.data.length, bi })
+        }
+      }
+    }
+    await prisma.$transaction(
+      async (tx) => {
+        const issueRows = chunk.map((b, i) => {
+          const number = c.firstNumber + c.start + i
           return {
             id: randomUUID().replace(/-/g, '').slice(0, 25),
             projectId: project.id,
@@ -607,14 +705,14 @@ export async function commitImport(
             title: b.title,
             statusId: b.statusId,
             assigneeId: b.assigneeId,
-            reporterId: actor.id,
+            reporterId: c.actor.id,
             values: b.values as Prisma.InputJsonValue,
-            searchText: buildSearchText(project.key, number, b.title, fields, b.values, { memberName }),
-            importBatchId: batchId,
-            createdAt: new Date(now + i), // giữ thứ tự dòng
+            searchText: buildSearchText(project.key, number, b.title, c.fields, b.values, { memberName: c.memberName }),
+            importBatchId: c.batchId,
+            createdAt: new Date(c.now + c.start + i), // giữ thứ tự dòng
           }
         })
-        for (let i = 0; i < issueRows.length; i += 1000) await tx.issue.createMany({ data: issueRows.slice(i, i + 1000) })
+        await tx.issue.createMany({ data: issueRows })
 
         // Ảnh nhúng → Attachment + values[imageField]
         if (imageField && written.length) {
@@ -630,53 +728,82 @@ export async function commitImport(
                 fileName: `${project.key}-${issue.number}.${w.key.split('.').pop()}`,
                 mimeType: w.mime,
                 size: w.size,
-                uploadedBy: actor.id,
+                uploadedBy: c.actor.id,
               },
               select: { id: true },
             })
             ;(byIssue.get(w.bi) ?? byIssue.set(w.bi, []).get(w.bi)!).push(a.id)
           }
           for (const [bi, ids] of byIssue) {
-            const issue = issueRows[bi]
-            const prev = Array.isArray(accepted[bi].values[imageField.key]) ? (accepted[bi].values[imageField.key] as string[]) : []
-            await tx.issue.update({ where: { id: issue.id }, data: { values: { ...accepted[bi].values, [imageField.key]: [...prev, ...ids] } as Prisma.InputJsonValue } })
+            const prev = Array.isArray(chunk[bi].values[imageField.key]) ? (chunk[bi].values[imageField.key] as string[]) : []
+            await tx.issue.update({
+              where: { id: issueRows[bi].id },
+              data: { values: { ...chunk[bi].values, [imageField.key]: [...prev, ...ids] } as Prisma.InputJsonValue },
+            })
           }
         }
 
         await tx.activity.createMany({
-          data: accepted.map((b, i) => ({
+          data: chunk.map((b, i) => ({
             issueId: issueRows[i].id,
-            actorId: actor.id,
+            actorId: c.actor.id,
             type: ACTIVITY.IMPORTED,
-            data: { batchId, sheet: b.row.sheet, row: b.row.rowIndex, file: file.fileName } as Prisma.InputJsonValue,
+            data: { batchId: c.batchId, sheet: b.row.sheet, row: b.row.rowIndex, file: c.file.fileName } as Prisma.InputJsonValue,
           })),
         })
         // USER không khớp → ghi tên gốc vào comment (SPEC §4.7)
-        const comments = accepted.flatMap((b, i) => {
+        const comments = chunk.flatMap((b, i) => {
           const lines = [
-            ...(b.unmatchedAssignee ? [`${input.labels?.originalAssignee ?? 'Assignee'}: ${b.unmatchedAssignee}`] : []),
+            ...(b.unmatchedAssignee ? [`${c.labels?.originalAssignee ?? 'Assignee'}: ${b.unmatchedAssignee}`] : []),
             ...b.unmatchedUsers.map((u) => `${u.label}: ${u.raw}`),
           ]
-          return lines.length ? [{ issueId: issueRows[i].id, authorId: actor.id, body: lines.join('\n') }] : []
+          return lines.length ? [{ issueId: issueRows[i].id, authorId: c.actor.id, body: lines.join('\n') }] : []
         })
         if (comments.length) await tx.comment.createMany({ data: comments })
-        return { created: accepted.length, firstNumber: first }
       },
-      { timeout: 120_000, maxWait: 10_000 },
+      { timeout: 60_000, maxWait: 10_000 },
     )
-
-    if (input.presetName) {
-      await prisma.importPreset.create({ data: { projectId: project.id, name: input.presetName, mapping: input.mapping as Prisma.InputJsonValue } })
-    }
-    // D3: xoá file tạm sau khi commit
-    await storage().delete(file.storageKey)
-    await prisma.importFile.delete({ where: { id: file.id } }).catch(() => {})
-    return { batchId, created: result.created, skipped }
   } catch (e) {
-    // D8: transaction lỗi → xoá các storage key vừa ghi (best-effort)
+    // D8: chunk lỗi → xoá các storage key vừa ghi của chunk (best-effort); chunk trước do undoImport dọn
     for (const w of written) await storage().delete(w.key)
     throw e
   }
+}
+
+/**
+ * Hoàn tác một đợt import (D57): xoá bug của đợt (cascade Attachment / Activity / Comment / Notification) + file ảnh,
+ * xoá trường / trạng thái vừa tạo, khôi phục option cũ, trả lại số bug nếu chưa ai dùng số sau đó.
+ */
+export async function undoImport(u: ImportUndo) {
+  const atts = await prisma.attachment.findMany({
+    where: { projectId: u.projectId, issue: { importBatchId: u.batchId } },
+    select: { storageKey: true },
+  })
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.issue.deleteMany({ where: { projectId: u.projectId, importBatchId: u.batchId } })
+      if (u.createdFieldKeys.length) await tx.templateField.deleteMany({ where: { projectId: u.projectId, key: { in: u.createdFieldKeys } } })
+      for (const s of u.optionSnapshots) await tx.templateField.updateMany({ where: { id: s.id }, data: { options: s.options ?? Prisma.DbNull } })
+      if (u.createdStatusIds.length) {
+        await tx.status.deleteMany({ where: { projectId: u.projectId, id: { in: u.createdStatusIds }, issues: { none: {} } } })
+      }
+      // Chỉ trả số khi không có bug nào được tạo sau đợt này (tránh trùng số)
+      await tx.project.updateMany({
+        where: { id: u.projectId, issueCounter: u.firstNumber + u.count - 1 },
+        data: { issueCounter: u.firstNumber - 1 },
+      })
+    },
+    { timeout: 120_000, maxWait: 10_000 },
+  )
+  for (const a of atts) await storage().delete(a.storageKey)
+}
+
+/** Kiểm tra trước khi xếp hàng import (D57): quyền Owner, file tạm còn hạn, chưa có đợt import khác đang chạy. */
+export async function assertImportable(actor: Actor, key: string, fileId: string) {
+  const { project } = await requireOwner(actor, key, { write: true })
+  const f = await prisma.importFile.findFirst({ where: { id: fileId, projectId: project.id }, select: { createdAt: true } })
+  if (!f || f.createdAt.getTime() < Date.now() - FILE_TTL_MS) throw new AppError('NOT_FOUND', 'errors.importFileExpired')
+  return project
 }
 
 export async function listPresets(actor: Actor, key: string) {

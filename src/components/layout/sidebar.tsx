@@ -3,7 +3,9 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { FileUpIcon, FolderIcon, ListIcon, PlusIcon, SettingsIcon, UsersIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { BookOpenIcon, FileUpIcon, FolderIcon, ListIcon, PlusIcon, SettingsIcon, UsersIcon } from 'lucide-react'
+import { api } from '@/lib/client/api'
 import { cn } from '@/lib/utils'
 
 export type SidebarProject = { id: string; key: string; name: string; role?: 'OWNER' | 'MEMBER' }
@@ -34,12 +36,27 @@ function NavLink({
   )
 }
 
+/** D50: số bài tri thức chưa đọc — tải lại khi đổi trang (mở bài → hết "chưa đọc"). */
+function useUnread(key: string | undefined, pathname: string) {
+  const [state, setState] = useState<{ key?: string; count: number }>({ count: 0 })
+  useEffect(() => {
+    if (!key) return
+    const ctrl = new AbortController()
+    api<{ count: number }>(`/api/projects/${key}/posts/unread`, { signal: ctrl.signal })
+      .then((r) => setState({ key, count: r.count }))
+      .catch(() => undefined)
+    return () => ctrl.abort()
+  }, [key, pathname])
+  return state.key === key ? state.count : 0
+}
+
 /** Sidebar trái (SPEC §5): danh sách dự án + cài đặt dự án hiện tại. */
 export function SidebarNav({ projects, onNavigate }: { projects: SidebarProject[]; onNavigate?: () => void }) {
   const t = useTranslations('nav')
   const pathname = usePathname()
   const currentKey = pathname.match(/^\/p\/([^/]+)/)?.[1]?.toUpperCase()
   const current = projects.find((p) => p.key === currentKey)
+  const unread = useUnread(current?.key, pathname)
 
   return (
     <nav className="grid gap-4 p-3 text-sm">
@@ -76,6 +93,23 @@ export function SidebarNav({ projects, onNavigate }: { projects: SidebarProject[
           </div>
           <NavLink href={`/p/${current.key}`} active={pathname === `/p/${current.key}`} onNavigate={onNavigate}>
             <ListIcon className="size-4 shrink-0 text-muted-foreground" /> {t('bugs')}
+          </NavLink>
+          <NavLink
+            href={`/p/${current.key}/knowledge`}
+            active={pathname.startsWith(`/p/${current.key}/knowledge`)}
+            onNavigate={onNavigate}
+          >
+            <BookOpenIcon className="size-4 shrink-0 text-muted-foreground" /> {t('knowledge')}
+            {unread > 0 && (
+              <span
+                className="ml-auto rounded-full bg-red-600 px-1.5 text-[10px] leading-4 font-bold text-white"
+                aria-label={t('unreadCount', { count: unread })}
+                title={t('unreadCount', { count: unread })}
+                data-testid="knowledge-unread"
+              >
+                {unread > 99 ? '99+' : unread}
+              </span>
+            )}
           </NavLink>
           {current.role === 'OWNER' && (
             <>

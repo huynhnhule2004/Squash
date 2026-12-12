@@ -67,7 +67,9 @@
     "members": "Thành viên",
     "import": "Import Excel",
     "general": "Chung",
-    "github": "GitHub"
+    "github": "GitHub",
+    "knowledge": "Tri thức",
+    "unreadCount": "{count} bài chưa đọc"
   },
   "locale": {
     "vi": "Tiếng Việt",
@@ -396,7 +398,8 @@
     "shortcut": "Ctrl+K",
     "empty": "Không tìm thấy bug nào",
     "hint": "Gõ từ khoá có dấu hoặc không dấu, hoặc mã bug như OVF-12",
-    "searching": "Đang tìm…"
+    "searching": "Đang tìm…",
+    "postsGroup": "Tri thức · {project}"
   },
   "export": {
     "colId": "ID",
@@ -558,5 +561,47 @@
     "save": "Lưu ảnh",
     "textPlaceholder": "Nhập chữ…",
     "loadError": "Không tải được ảnh"
+  },
+  "knowledge": {
+    "title": "Tri thức dự án",
+    "subtitle": "Thông báo, điều đã chốt và hỏi đáp để cả team cùng nắm",
+    "newPost": "Viết bài",
+    "newTitle": "Viết bài mới",
+    "editTitle": "Sửa bài",
+    "all": "Tất cả",
+    "typeANNOUNCEMENT": "Thông báo",
+    "typeDECISION": "Đã chốt",
+    "typeQA": "Hỏi đáp",
+    "type": "Loại",
+    "postTitle": "Tiêu đề",
+    "body": "Nội dung",
+    "images": "Ảnh",
+    "bodyHint": "Hỗ trợ **đậm**, *nghiêng*, `code`, danh sách \"- \", link và mã bug như {example}",
+    "searchPlaceholder": "Tìm trong tri thức…",
+    "empty": "Chưa có bài nào",
+    "emptyHint": "Viết bài đầu tiên để chia sẻ điều đã chốt với team.",
+    "noResults": "Không có bài phù hợp",
+    "new": "MỚI",
+    "pinned": "Đã ghim",
+    "pin": "Ghim",
+    "unpin": "Bỏ ghim",
+    "pinnedDone": "Đã ghim bài",
+    "unpinnedDone": "Đã bỏ ghim",
+    "created": "Đã đăng bài",
+    "updated": "Đã lưu bài",
+    "deleted": "Đã xoá bài",
+    "delete": "Xoá bài",
+    "deleteConfirm": "Bài và bình luận sẽ bị ẩn khỏi mọi người. Tiếp tục?",
+    "edit": "Sửa bài",
+    "publish": "Đăng bài",
+    "byline": "{name} · {time}",
+    "edited": "đã sửa",
+    "comments": "Bình luận ({count})",
+    "commentCount": "{count} bình luận",
+    "pinnedOnList": "Bài ghim",
+    "viewAll": "Xem tất cả",
+    "back": "Tri thức",
+    "errorTitle": "Không tải được bài",
+    "preview": "Xem trước"
   }
 }

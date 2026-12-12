@@ -34,6 +34,9 @@ model User {
   importFiles      ImportFile[]
   claimedInvites   ProjectInvite[] @relation("InviteClaimer")
   invitesSent      ProjectInvite[] @relation("InviteInviter")
+  posts            Post[]
+  postComments     PostComment[]
+  postReads        PostRead[]
 }
 
 // Chuẩn Auth.js — dùng cho Google (D22). Không có Session/VerificationToken (session JWT, D16).
@@ -80,6 +83,7 @@ model Project {
   attachments   Attachment[]
   importPresets ImportPreset[]
   importFiles   ImportFile[]
+  posts         Post[]
 }
 
 enum Role {
@@ -220,6 +224,7 @@ model Attachment {
   id         String   @id @default(cuid())
   projectId  String // D2
   issueId    String? // null khi vừa upload, chưa lưu bug
+  postId     String? // ảnh của bài tri thức (D50)
   fieldKey   String?
   storageKey String
   fileName   String
@@ -230,9 +235,11 @@ model Attachment {
 
   project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   issue    Issue?  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  post     Post?   @relation(fields: [postId], references: [id], onDelete: Cascade)
   uploader User    @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
 
   @@index([issueId])
+  @@index([postId])
   @@index([projectId, issueId, createdAt])
 }
 
@@ -292,4 +299,63 @@ model ImportFile {
   uploader User    @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
 
   @@index([projectId])
+}
+
+// ─── Tri thức dự án (D50) ─────────────────────────────────────────────────────
+
+enum PostType {
+  ANNOUNCEMENT
+  DECISION
+  QA
+}
+
+model Post {
+  id         String    @id @default(cuid())
+  projectId  String
+  type       PostType
+  title      String
+  body       String    @default("")
+  authorId   String
+  pinnedAt   DateTime?
+  searchText String    @default("") // normalizeVi(title + body)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now()) // đổi khi sửa NỘI DUNG (không đổi khi ghim) — để báo chưa đọc lại
+  deletedAt  DateTime?
+
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author      User          @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  comments    PostComment[]
+  reads       PostRead[]
+  attachments Attachment[]
+
+  @@index([projectId, pinnedAt, createdAt])
+  @@index([projectId, type])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Post_searchText_trgm_idx")
+}
+
+model PostComment {
+  id        String    @id @default(cuid())
+  postId    String
+  authorId  String
+  body      String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([postId, createdAt])
+}
+
+model PostRead {
+  userId String
+  postId String
+  readAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@index([postId])
 }

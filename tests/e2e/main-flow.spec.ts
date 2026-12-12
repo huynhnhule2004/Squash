@@ -10,7 +10,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Mật khẩu').fill('matkhau123')
   await page.getByRole('button', { name: 'Đăng ký' }).click()
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/', { timeout: 20_000 }) // bcrypt chậm khi nhiều worker chạy song song
   return email
 }
 
@@ -130,10 +130,10 @@ test('luồng chính bằng tiếng Anh: không có key thiếu dạng "issues.x
   await page.getByLabel('Key').fill(key)
   await page.getByRole('button', { name: 'Create project' }).click()
   await expect(page).toHaveURL(`/p/${key}`, { timeout: 20_000 })
-  for (const path of [`/p/${key}`, `/p/${key}/new`, `/p/${key}/settings/template`, `/p/${key}/settings/statuses`, `/p/${key}/settings/members`, `/p/${key}/settings/github`, `/p/${key}/import`]) {
+  for (const path of [`/p/${key}`, `/p/${key}/new`, `/p/${key}/settings/template`, `/p/${key}/settings/statuses`, `/p/${key}/settings/members`, `/p/${key}/settings/github`, `/p/${key}/import`, `/p/${key}/knowledge`, `/p/${key}/knowledge/new`]) {
     await page.goto(path)
     const body = await page.locator('body').innerText()
-    expect(body, path).not.toMatch(/\b(common|auth|nav|home|projects|members|template|statuses|issues|list|search|import|export|errors|fieldTypes|activity|github|annotate)\.[a-zA-Z]+\b/)
+    expect(body, path).not.toMatch(/\b(common|auth|nav|home|projects|members|template|statuses|issues|list|search|import|export|errors|fieldTypes|activity|github|annotate|knowledge)\.(?!com\b)[a-zA-Z]+\b/)
   }
 })
 
@@ -176,6 +176,7 @@ test('D48: gõ tiêu đề gần giống → cảnh báo bug trùng (trang + mod
 })
 
 test('D49: chú thích ảnh — cắt, che mờ, khoanh, mũi tên, chữ, hoàn tác → thay ảnh gốc, lưu bug, mở lại ở chi tiết', async ({ page }) => {
+  test.setTimeout(120_000)
   await register(page, 'Annotate Tester')
   const key = randomKey()
   await page.getByRole('link', { name: 'Tạo dự án' }).first().click()
@@ -216,6 +217,15 @@ test('D49: chú thích ảnh — cắt, che mờ, khoanh, mũi tên, chữ, hoà
     await page.mouse.move(box.x + (b[0] * box.width) / W, box.y + (b[1] * box.height) / H, { steps: 6 })
     await page.mouse.up()
   }
+  // chờ hiệu ứng mở dialog (zoom) xong rồi mới đo khung — đo giữa chừng làm toạ độ lệch vài px
+  await expect
+    .poll(async () => {
+      const a = await cv.boundingBox()
+      await page.waitForTimeout(100)
+      const b = await cv.boundingBox()
+      return a && b && a.width === b.width && a.x === b.x
+    })
+    .toBe(true)
   let box = (await cv.boundingBox())!
   await page.getByRole('button', { name: 'Cắt', exact: true }).click()
   await drag(box, 1200, 700, [40, 40], [1160, 660])
@@ -258,7 +268,8 @@ test('D49: chú thích ảnh — cắt, che mờ, khoanh, mũi tên, chữ, hoà
       return `${bm.width}x${bm.height}`
     }, newSrc),
   ).toBe('1120x620')
-  expect(await page.evaluate(async (u) => (await fetch(u!, { cache: 'no-store' })).status, oldSrc)).toBe(404)
+  // DELETE ảnh gốc chạy nền (không chờ) → poll
+  await expect.poll(() => page.evaluate(async (u) => (await fetch(u!, { cache: 'no-store' })).status, oldSrc)).toBe(404)
 
   // lưu bug
   await page.getByLabel('Tiêu đề').fill('Bug có ảnh chú thích')
@@ -282,4 +293,97 @@ test('D49: chú thích ảnh — cắt, che mờ, khoanh, mũi tên, chữ, hoà
   await expect(page.getByText('Đã lưu ảnh chú thích')).toBeVisible()
   await expect.poll(async () => page.locator('main img').first().getAttribute('src')).not.toBe(newSrc)
   await expect.poll(() => page.evaluate(async (u) => (await fetch(u!, { cache: 'no-store' })).status, newSrc)).toBe(404)
+})
+
+test('D50: tri thức — Member đăng bài "Đã chốt" có link bug + ảnh; người khác thấy chưa đọc, Owner ghim, bình luận, tìm không dấu', async ({ browser }) => {
+  test.setTimeout(120_000)
+  const ownerCtx = await browser.newContext()
+  const memberCtx = await browser.newContext()
+  const owner = await ownerCtx.newPage()
+  const member = await memberCtx.newPage()
+  const memberEmail = await register(member, 'Thành Viên Mai')
+  await register(owner, 'Chủ Dự Án')
+
+  const key = randomKey()
+  await owner.getByRole('link', { name: 'Tạo dự án' }).first().click()
+  await owner.getByLabel('Tên dự án').fill('Tri thức')
+  await owner.getByLabel('Key').fill(key)
+  await owner.getByRole('radio', { name: /Trống/ }).click()
+  await owner.getByRole('button', { name: 'Tạo dự án' }).click()
+  await expect(owner).toHaveURL(`/p/${key}`, { timeout: 20_000 })
+  await owner.goto(`/p/${key}/new`)
+  await owner.locator('#issue-title').fill('Nút Đăng ký bị tràn chữ')
+  await owner.locator('#issue-title').press('Control+Enter')
+  await expect(owner).toHaveURL(`/p/${key}/1`, { timeout: 20_000 })
+  await owner.goto(`/p/${key}/settings/members`)
+  await owner.locator('#invite-email').fill(memberEmail)
+  await owner.getByRole('button', { name: 'Mời' }).click()
+  // user đã có tài khoản → chờ Owner duyệt (luồng mời sẵn có)
+  await owner.getByRole('button', { name: 'Duyệt' }).click({ timeout: 20_000 })
+  await expect(owner.getByRole('button', { name: 'Duyệt' })).toHaveCount(0, { timeout: 20_000 })
+
+  // Member viết bài
+  await member.goto(`/p/${key}/knowledge`)
+  await expect(member.getByText('Chưa có bài nào')).toBeVisible()
+  await member.getByRole('link', { name: 'Viết bài' }).click()
+  await member.getByRole('radio', { name: 'Đã chốt' }).click()
+  await member.getByLabel('Tiêu đề').fill('Chốt thiết kế nút Đăng ký')
+  await member.locator('#post-body').fill(`Đã thống nhất **rút gọn chữ** cho ${key}-1.\n\n- Dùng nhãn ngắn\n- Xem https://example.com/spec`)
+  await member.locator('input[type=file]').first().setInputFiles({ name: 'mock.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') })
+  await expect(member.locator('ul img')).toHaveCount(1)
+  await member.getByRole('button', { name: 'Đăng bài' }).click()
+  await expect(member).toHaveURL(new RegExp(`/p/${key}/knowledge/c[a-z0-9]{20,}$`), { timeout: 20_000 })
+  const postUrl = member.url()
+  await expect(member.getByRole('heading', { name: 'Chốt thiết kế nút Đăng ký' })).toBeVisible()
+  await expect(member.getByTestId('post-body').locator('strong')).toHaveText('rút gọn chữ')
+  await expect(member.getByTestId('post-body').getByRole('link', { name: `${key}-1` })).toHaveAttribute('href', `/p/${key}/1`)
+  await expect(member.getByRole('link', { name: 'https://example.com/spec' })).toHaveAttribute('target', '_blank')
+  await expect(member.locator('main img')).toHaveCount(1)
+  // Member không phải Owner: không có nút ghim; là tác giả nên có sửa / xoá
+  await expect(member.getByRole('button', { name: 'Ghim' })).toHaveCount(0)
+  await expect(member.getByRole('link', { name: 'Sửa bài' })).toBeVisible()
+
+  // Owner thấy chưa đọc
+  await owner.goto(`/p/${key}`)
+  await expect(owner.getByTestId('knowledge-unread')).toHaveText('1')
+  await owner.goto(`/p/${key}/knowledge`)
+  await expect(owner.getByText('MỚI')).toBeVisible()
+  await owner.getByRole('link', { name: /Chốt thiết kế nút Đăng ký/ }).click()
+  await expect(owner.getByRole('heading', { name: 'Chốt thiết kế nút Đăng ký' })).toBeVisible()
+  await expect(owner.getByTestId('knowledge-unread')).toHaveCount(0)
+  // Owner ghim → hiện ở đầu danh sách bug
+  await owner.getByRole('button', { name: 'Ghim' }).click()
+  await expect(owner.getByRole('button', { name: 'Bỏ ghim' })).toBeVisible()
+  await owner.goto(`/p/${key}`)
+  await expect(owner.getByTestId('pinned-posts').getByRole('link', { name: 'Chốt thiết kế nút Đăng ký' })).toBeVisible()
+
+  // Bình luận
+  await owner.goto(postUrl)
+  await owner.getByPlaceholder(/Viết bình luận/).fill('Đồng ý, triển khai luôn')
+  await owner.getByRole('button', { name: 'Gửi' }).click()
+  await expect(owner.getByRole('heading', { name: 'Bình luận (1)' })).toBeVisible({ timeout: 15_000 })
+  await expect(owner.locator('li').getByText('Đồng ý, triển khai luôn')).toBeVisible()
+  await member.reload()
+  await expect(member.getByText('Đồng ý, triển khai luôn')).toBeVisible()
+  await expect(member.getByText('Đã ghim')).toBeVisible()
+
+  // Tìm không dấu trong trang + Ctrl+K
+  await member.goto(`/p/${key}/knowledge`)
+  await member.getByPlaceholder('Tìm trong tri thức…').fill('thiet ke')
+  await expect(member).toHaveURL(/q=thiet/)
+  await expect(member.getByTestId('post-list').getByText('Chốt thiết kế nút Đăng ký')).toBeVisible()
+  await member.getByPlaceholder('Tìm trong tri thức…').fill('khong co gi ca')
+  await expect(member.getByText('Không có bài phù hợp')).toBeVisible()
+  await member.keyboard.press('ControlOrMeta+k')
+  await member.getByRole('dialog').getByRole('combobox').fill('thiet ke nut')
+  await member.getByRole('option', { name: /Chốt thiết kế nút Đăng ký/ }).click()
+  await expect(member).toHaveURL(postUrl)
+
+  // Member khác (chính owner không phải tác giả) — API: Member không ghim được
+  const postId = postUrl.split('/').pop()
+  const res = await member.request.put(`/api/projects/${key}/posts/${postId}/pin`, { data: { pinned: false } })
+  expect(res.status()).toBe(403)
+
+  await ownerCtx.close()
+  await memberCtx.close()
 })

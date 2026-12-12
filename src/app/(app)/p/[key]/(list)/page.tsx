@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { IssueList } from '@/components/issues/issue-list'
+import { PinnedPosts } from '@/components/knowledge/pinned-posts'
 import { listIssues } from '@/lib/services/issue-list'
+import { pinnedPosts } from '@/lib/services/posts'
 import { loadProjectContext } from '@/lib/services/project-context'
 import { listIssuesQuery, searchParamsToObject } from '@/lib/validators/list'
 
@@ -18,20 +20,23 @@ export default async function ProjectPage({ params, searchParams }: PageProps<'/
   const raw = searchParamsToObject(await searchParams)
   const parsed = listIssuesQuery.safeParse(raw)
   const query = parsed.success ? parsed.data : {}
-  const data = await listIssues(ctx.user, ctx.project.key, query)
+  const [data, pinned] = await Promise.all([listIssues(ctx.user, ctx.project.key, query), pinnedPosts(ctx.user, ctx.project.key)])
   return (
-    <IssueList
-      projectKey={ctx.project.key}
-      projectName={ctx.project.name}
-      isOwner={ctx.isOwner}
-      readOnly={ctx.readOnly}
-      currentUserId={ctx.user.id}
-      query={query}
-      data={{
-        ...data,
-        fields: data.fields.map((f) => ({ ...f, archivedAt: f.archivedAt ? new Date(f.archivedAt).toISOString() : null })),
-        items: data.items.map((i) => ({ ...i, createdAt: i.createdAt.toISOString(), updatedAt: i.updatedAt.toISOString() })),
-      }}
-    />
+    <>
+      <PinnedPosts projectKey={ctx.project.key} posts={pinned} />
+      <IssueList
+        projectKey={ctx.project.key}
+        projectName={ctx.project.name}
+        isOwner={ctx.isOwner}
+        readOnly={ctx.readOnly}
+        currentUserId={ctx.user.id}
+        query={query}
+        data={{
+          ...data,
+          fields: data.fields.map((f) => ({ ...f, archivedAt: f.archivedAt ? new Date(f.archivedAt).toISOString() : null })),
+          items: data.items.map((i) => ({ ...i, createdAt: i.createdAt.toISOString(), updatedAt: i.updatedAt.toISOString() })),
+        }}
+      />
+    </>
   )
 }

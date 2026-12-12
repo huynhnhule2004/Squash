@@ -67,7 +67,9 @@
     "members": "Members",
     "import": "Import Excel",
     "general": "General",
-    "github": "GitHub"
+    "github": "GitHub",
+    "knowledge": "Knowledge",
+    "unreadCount": "{count} unread posts"
   },
   "locale": {
     "vi": "Tiếng Việt",
@@ -396,7 +398,8 @@
     "shortcut": "Ctrl+K",
     "empty": "No bugs found",
     "hint": "Type keywords with or without accents, or a bug ID like OVF-12",
-    "searching": "Searching…"
+    "searching": "Searching…",
+    "postsGroup": "Knowledge · {project}"
   },
   "export": {
     "colId": "ID",
@@ -558,5 +561,47 @@
     "save": "Save image",
     "textPlaceholder": "Type text…",
     "loadError": "Couldn't load the image"
+  },
+  "knowledge": {
+    "title": "Project knowledge",
+    "subtitle": "Announcements, decisions and Q&A the whole team should know",
+    "newPost": "New post",
+    "newTitle": "New post",
+    "editTitle": "Edit post",
+    "all": "All",
+    "typeANNOUNCEMENT": "Announcement",
+    "typeDECISION": "Decision",
+    "typeQA": "Q&A",
+    "type": "Type",
+    "postTitle": "Title",
+    "body": "Content",
+    "images": "Images",
+    "bodyHint": "Supports **bold**, *italic*, `code`, \"- \" lists, links and bug codes like {example}",
+    "searchPlaceholder": "Search knowledge…",
+    "empty": "No posts yet",
+    "emptyHint": "Write the first post to share decisions with your team.",
+    "noResults": "No matching posts",
+    "new": "NEW",
+    "pinned": "Pinned",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "pinnedDone": "Post pinned",
+    "unpinnedDone": "Post unpinned",
+    "created": "Post published",
+    "updated": "Post saved",
+    "deleted": "Post deleted",
+    "delete": "Delete post",
+    "deleteConfirm": "The post and its comments will be hidden from everyone. Continue?",
+    "edit": "Edit post",
+    "publish": "Publish",
+    "byline": "{name} · {time}",
+    "edited": "edited",
+    "comments": "Comments ({count})",
+    "commentCount": "{count, plural, one {# comment} other {# comments}}",
+    "pinnedOnList": "Pinned posts",
+    "viewAll": "View all",
+    "back": "Knowledge",
+    "errorTitle": "Could not load the post",
+    "preview": "Preview"
   }
 }

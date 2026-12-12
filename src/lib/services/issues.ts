@@ -60,7 +60,7 @@ async function allowedAttachmentIds(tx: Tx | typeof prisma, projectId: string, v
   }
   if (ids.size === 0) return new Set<string>()
   const rows = await tx.attachment.findMany({
-    where: { id: { in: [...ids] }, projectId, OR: [{ issueId: null }, ...(issueId ? [{ issueId }] : [])] },
+    where: { id: { in: [...ids] }, projectId, postId: null, OR: [{ issueId: null }, ...(issueId ? [{ issueId }] : [])] },
     select: { id: true },
   })
   return new Set(rows.map((r) => r.id))
@@ -75,7 +75,7 @@ async function attachImages(tx: Tx, projectId: string, issueId: string, fields: 
   }
   for (const p of pairs) {
     await tx.attachment.updateMany({
-      where: { id: p.id, projectId, OR: [{ issueId: null }, { issueId }] },
+      where: { id: p.id, projectId, postId: null, OR: [{ issueId: null }, { issueId }] },
       data: { issueId, fieldKey: p.fieldKey },
     })
   }

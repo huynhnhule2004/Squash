@@ -115,7 +115,7 @@ export async function readAttachment(actor: Actor, id: string) {
 export async function cleanupOrphanAttachments(olderThanMs = 24 * 3600 * 1000) {
   const cutoff = new Date(Date.now() - olderThanMs)
   const rows = await prisma.attachment.findMany({
-    where: { issueId: null, createdAt: { lt: cutoff } },
+    where: { issueId: null, postId: null, createdAt: { lt: cutoff } },
     select: { id: true, storageKey: true },
     take: 1000,
   })
@@ -132,11 +132,11 @@ export async function cleanupOrphanAttachments(olderThanMs = 24 * 3600 * 1000) {
 export async function deleteUnattachedUpload(actor: Actor, id: string) {
   const a = await prisma.attachment.findUnique({
     where: { id },
-    select: { id: true, storageKey: true, issueId: true, uploadedBy: true, project: { select: { key: true } } },
+    select: { id: true, storageKey: true, issueId: true, postId: true, uploadedBy: true, project: { select: { key: true } } },
   })
   if (!a) return
   await requireMember(actor, a.project.key)
-  if (a.issueId !== null || a.uploadedBy !== actor.id) return
+  if (a.issueId !== null || a.postId !== null || a.uploadedBy !== actor.id) return
   await prisma.attachment.delete({ where: { id: a.id } })
   await storage().delete(a.storageKey)
 }

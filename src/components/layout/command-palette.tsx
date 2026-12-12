@@ -4,7 +4,7 @@
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { Fragment, useEffect, useState } from 'react'
-import { SearchIcon } from 'lucide-react'
+import { BookOpenIcon, SearchIcon } from 'lucide-react'
 import { ColorBadge } from '@/components/common/color-badge'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -21,6 +21,8 @@ type Hit = {
   status: { name: string; color: string }
   snippet: string
 }
+
+type PostHit = { id: string; key: string; projectName: string; title: string; snippet: string }
 
 /** Tô đậm từ khoá trên văn bản gốc: so khớp sau khi normalize từng ký tự (không dangerouslySetInnerHTML). */
 export function Highlight({ text, query }: { text: string; query: string }) {
@@ -73,19 +75,21 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<Hit[]>([])
+  const [postHits, setPostHits] = useState<PostHit[]>([])
   const [loading, setLoading] = useState(false)
   // Mục đang chọn: kết quả mới về thì chọn sẵn kết quả đầu để Enter mở luôn
   const [selected, setSelected] = useState('')
   const [syncedHits, setSyncedHits] = useState(hits)
   if (syncedHits !== hits) {
     setSyncedHits(hits)
-    setSelected(hits[0]?.code ?? '')
+    setSelected(hits[0]?.code ?? (postHits[0] ? `post-${postHits[0].id}` : ''))
   }
 
   // Mở lại luôn bắt đầu từ ô trống (QA #13: tránh nối từ khoá cũ)
   const openPalette = () => {
     setQ('')
     setHits([])
+    setPostHits([])
     setOpen(true)
   }
 
@@ -97,6 +101,7 @@ export function CommandPalette() {
           if (!o) {
             setQ('')
             setHits([])
+            setPostHits([])
           }
           return !o
         })
@@ -111,13 +116,17 @@ export function CommandPalette() {
     if (!query) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- xoá kết quả khi ô tìm rỗng
       setHits([])
+      setPostHits([])
       return
     }
     const ctrl = new AbortController()
     const timer = setTimeout(async () => {
       setLoading(true)
       try {
-        const r = await api<{ items: Hit[] }>(`/api/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
+        const r = await api<{ items: Hit[]; posts?: PostHit[] }>(`/api/search?q=${encodeURIComponent(query)}`, {
+          signal: ctrl.signal,
+        })
+        setPostHits(r.posts ?? [])
         setHits(r.items)
       } catch {
         // bỏ qua (huỷ hoặc lỗi mạng) — giữ kết quả cũ
@@ -131,6 +140,10 @@ export function CommandPalette() {
     }
   }, [q])
 
+  const postGroups = postHits.reduce<Record<string, { name: string; items: PostHit[] }>>((acc, h) => {
+    ;(acc[h.key] ??= { name: h.projectName, items: [] }).items.push(h)
+    return acc
+  }, {})
   const groups = hits.reduce<Record<string, { name: string; items: Hit[] }>>((acc, h) => {
     ;(acc[h.key] ??= { name: h.projectName, items: [] }).items.push(h)
     return acc
@@ -156,9 +169,9 @@ export function CommandPalette() {
           <Command shouldFilter={false} value={selected} onValueChange={setSelected}>
         <CommandInput value={q} onValueChange={setQ} placeholder={t('placeholder')} />
         <CommandList className="max-h-[60vh]">
-          {q.trim() && !loading && hits.length === 0 && <CommandEmpty>{t('empty')}</CommandEmpty>}
+          {q.trim() && !loading && hits.length === 0 && postHits.length === 0 && <CommandEmpty>{t('empty')}</CommandEmpty>}
           {!q.trim() && <div className="px-3 py-6 text-center text-sm text-muted-foreground">{t('hint')}</div>}
-          {loading && hits.length === 0 && <div className="px-3 py-6 text-center text-sm text-muted-foreground">{t('searching')}</div>}
+          {loading && hits.length === 0 && postHits.length === 0 && <div className="px-3 py-6 text-center text-sm text-muted-foreground">{t('searching')}</div>}
           {Object.entries(groups).map(([key, g]) => (
             <CommandGroup key={key} heading={`${g.name} · ${key}`}>
               {g.items.map((h) => (
@@ -189,6 +202,34 @@ export function CommandPalette() {
               ))}
             </CommandGroup>
           ))}
+          {q.trim() &&
+            Object.entries(postGroups).map(([key, g]) => (
+              <CommandGroup key={`post-${key}`} heading={t('postsGroup', { project: `${g.name} · ${key}` })}>
+                {g.items.map((h) => (
+                  <CommandItem
+                    key={h.id}
+                    value={`post-${h.id}`}
+                    onSelect={() => {
+                      setOpen(false)
+                      router.push(`/p/${h.key}/knowledge/${h.id}`)
+                    }}
+                    className="flex flex-col items-start gap-1"
+                  >
+                    <div className="flex w-full items-center gap-2">
+                      <BookOpenIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate font-medium">
+                        <Highlight text={h.title} query={q} />
+                      </span>
+                    </div>
+                    {h.snippet && h.snippet !== h.title && (
+                      <div className="line-clamp-2 text-xs text-muted-foreground">
+                        <Highlight text={h.snippet} query={q} />
+                      </div>
+                    )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
         </CommandList>
           </Command>
         </DialogContent>

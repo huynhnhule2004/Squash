@@ -2,6 +2,7 @@
 
 // D49 — trình sửa ảnh: cắt, khoanh elip, khung, mũi tên, chữ, bút, che mờ; hoàn tác / làm lại.
 // Hình lưu theo toạ độ ẢNH; canvas hiển thị co theo khung, xuất file đúng độ phân giải gốc.
+// D54 — cắt kiểu Zalo: khung hiện sẵn cả ảnh, kéo góc / cạnh / bên trong, lưới 3×3, chọn tỉ lệ.
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -13,6 +14,7 @@ import {
   GridIcon,
   Loader2Icon,
   PencilIcon,
+  RotateCcwIcon,
   Redo2Icon,
   SquareIcon,
   TypeIcon,
@@ -22,6 +24,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { ASPECTS, HANDLE_CURSOR, aspectRatio, dragCrop, fitAspect, hitHandle, isFullFrame, type Aspect, type Handle } from '@/lib/annotate/crop'
 import { exportImage, renderTo } from '@/lib/annotate/render'
 import {
   COLORS,
@@ -77,7 +80,12 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
   const [widthIdx, setWidthIdx] = useState(1)
   const [history, setHistory] = useState<History>(emptyHistory)
   const [draft, setDraft] = useState<Shape | null>(null)
+  /** Khung cắt (khác null khi đang ở công cụ cắt), toạ độ khung ảnh hiện tại. */
   const [cropDraft, setCropDraft] = useState<Rect | null>(null)
+  const [aspect, setAspect] = useState<Aspect>(null)
+  const [hoverCursor, setHoverCursor] = useState<string | null>(null)
+  const prevTool = useRef<Tool>('ellipse')
+  const cropDrag = useRef<{ handle: Handle; start: Rect; grab: Point } | null>(null)
   const [textAt, setTextAt] = useState<{ at: Point; screen: { left: number; top: number } } | null>(null)
   const [textValue, setTextValue] = useState('')
   const [saving, setSaving] = useState(false)
@@ -111,21 +119,7 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
     const ctx = c.getContext('2d', { willReadFrequently: true })
     if (!ctx) return
     renderTo(ctx, img, imgW, imgH, steps, draft ?? undefined)
-    if (cropDraft) {
-      // làm tối phần sẽ bị cắt bỏ
-      ctx.save()
-      ctx.fillStyle = 'rgba(0,0,0,0.55)'
-      ctx.beginPath()
-      ctx.rect(0, 0, frame.w, frame.h)
-      ctx.rect(cropDraft.x, cropDraft.y, cropDraft.w, cropDraft.h)
-      ctx.fill('evenodd')
-      ctx.strokeStyle = '#fff'
-      ctx.lineWidth = Math.max(1, widths[0] / 2)
-      ctx.setLineDash([widths[0] * 3, widths[0] * 2])
-      ctx.strokeRect(cropDraft.x, cropDraft.y, cropDraft.w, cropDraft.h)
-      ctx.restore()
-    }
-  }, [img, imgW, imgH, steps, draft, cropDraft, frame, widths])
+  }, [img, imgW, imgH, steps, draft, frame])
 
   /** Toạ độ con trỏ → toạ độ khung ảnh hiện tại. */
   const toImage = useCallback(
@@ -140,14 +134,14 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
     [frame],
   )
 
-  const commitText = useCallback(() => {
+  function commitText() {
     if (textAt && textValue.trim()) {
       const size = Math.max(16, widths[widthIdx] * 7)
       setHistory((h) => push(h, { type: 'shape', shape: { kind: 'text', at: textAt.at, text: textValue.trim(), color, size } }))
     }
     setTextAt(null)
     setTextValue('')
-  }, [textAt, textValue, widths, widthIdx, color])
+  }
 
   function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!img || saving || e.button !== 0) return
@@ -161,19 +155,37 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
       return
     }
     e.currentTarget.setPointerCapture(e.pointerId)
+    if (tool === 'crop' && cropDraft) {
+      const handle = hitHandle(cropDraft, p, handleTolerance(e.currentTarget))
+      // ngoài khung → vẽ khung mới từ điểm bấm (kéo góc dưới phải)
+      cropDrag.current = handle
+        ? { handle, start: cropDraft, grab: p }
+        : { handle: 'se', start: { ...p, w: 0, h: 0 }, grab: p }
+      return
+    }
     dragStart.current = p
     const w = widths[widthIdx]
     if (tool === 'pen') setDraft({ kind: 'pen', points: [p], color, width: w })
     else if (tool === 'blur') setDraft({ kind: 'blur', rect: { ...p, w: 0, h: 0 }, block: blurBlock(imgW, imgH) })
-    else if (tool === 'crop') setCropDraft({ ...p, w: 0, h: 0 })
-    else setDraft({ kind: tool, from: p, to: p, color, width: w })
+    else if (tool !== 'crop') setDraft({ kind: tool, from: p, to: p, color, width: w })
   }
 
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (tool === 'crop' && cropDraft) {
+      const p = toImage(e)
+      const d = cropDrag.current
+      if (d) {
+        const ratio = aspectRatio(aspect, frame.w, frame.h)
+        setCropDraft(dragCrop(d.start, d.handle, p, d.grab, frame.w, frame.h, ratio, minCrop))
+      } else {
+        const h = hitHandle(cropDraft, p, handleTolerance(e.currentTarget))
+        setHoverCursor(h ? HANDLE_CURSOR[h] : null)
+      }
+      return
+    }
     const start = dragStart.current
     if (!start) return
     const p = toImage(e)
-    if (tool === 'crop') return setCropDraft(normRect(start, p))
     setDraft((d) => {
       if (!d) return d
       if (d.kind === 'pen') return { ...d, points: [...d.points, p] }
@@ -184,23 +196,51 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
   }
 
   function onPointerUp() {
+    cropDrag.current = null
     if (!dragStart.current) return
     dragStart.current = null
-    if (tool === 'crop') return // chờ bấm "Áp dụng"
     if (draft && isMeaningful(draft)) setHistory((h) => push(h, { type: 'shape', shape: draft }))
     setDraft(null)
   }
 
-  function applyCrop() {
-    if (cropDraft && cropDraft.w >= 4 && cropDraft.h >= 4) setHistory((h) => push(h, { type: 'crop', rect: cropDraft }))
+  /** Bán kính bắt tay nắm: ~16px màn hình quy ra toạ độ ảnh. */
+  function handleTolerance(c: HTMLCanvasElement) {
+    const r = c.getBoundingClientRect()
+    return r.width ? (16 * frame.w) / r.width : 16
+  }
+  const minCrop = Math.max(8, Math.round(Math.min(frame.w, frame.h) / 40))
+
+  function enterCrop() {
+    if (tool !== 'crop') prevTool.current = tool
+    setTool('crop')
+    setCropDraft(fitAspect(frame.w, frame.h, aspectRatio(aspect, frame.w, frame.h)))
+  }
+  function exitCrop() {
     setCropDraft(null)
+    setHoverCursor(null)
+    setTool(prevTool.current)
+  }
+  function chooseAspect(a: Aspect) {
+    setAspect(a)
+    setCropDraft(fitAspect(frame.w, frame.h, aspectRatio(a, frame.w, frame.h)))
+  }
+  function applyCrop() {
+    if (cropDraft && !isFullFrame(cropDraft, frame.w, frame.h)) {
+      const r = { x: Math.round(cropDraft.x), y: Math.round(cropDraft.y), w: Math.round(cropDraft.w), h: Math.round(cropDraft.h) }
+      if (r.w >= 4 && r.h >= 4) setHistory((h) => push(h, { type: 'crop', rect: r }))
+    }
+    exitCrop()
   }
 
-  const doUndo = useCallback(() => {
-    setCropDraft(null)
+  // hoàn tác / làm lại đổi khung ảnh → thoát chế độ cắt trước
+  function doUndo() {
+    if (cropDraft) exitCrop()
     setHistory(undo)
-  }, [])
-  const doRedo = useCallback(() => setHistory(redo), [])
+  }
+  function doRedo() {
+    if (cropDraft) exitCrop()
+    setHistory(redo)
+  }
 
   useEffect(() => {
     if (!open) return
@@ -217,6 +257,9 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
       } else if (e.key === 'Enter' && cropDraft) {
         e.preventDefault()
         applyCrop()
+      } else if (e.key === 'Escape' && cropDraft) {
+        e.preventDefault()
+        exitCrop()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -228,11 +271,20 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
     const c = canvasRef.current
     if (!c || !img) return
     commitText()
+    // đang mở khung cắt mà bấm Lưu → cắt luôn theo khung (như Zalo bấm Xong)
+    let steps = active(history)
+    if (cropDraft && !isFullFrame(cropDraft, frame.w, frame.h)) {
+      const r = { x: Math.round(cropDraft.x), y: Math.round(cropDraft.y), w: Math.round(cropDraft.w), h: Math.round(cropDraft.h) }
+      steps = [...steps, { type: 'crop', rect: r }]
+      const f = resolve(steps, imgW, imgH).frame
+      c.width = f.w
+      c.height = f.h
+    }
     setSaving(true)
     try {
       // vẽ lại sạch (không có khung cắt đang kéo) trước khi xuất
       const ctx = c.getContext('2d', { willReadFrequently: true })!
-      renderTo(ctx, img, imgW, imgH, active(history))
+      renderTo(ctx, img, imgW, imgH, steps)
       const blob = await exportImage(c, maxBytes)
       const ext = blob.type === 'image/jpeg' ? 'jpg' : 'png'
       const base = fileName.replace(/\.[a-z0-9]+$/i, '') || 'image'
@@ -243,7 +295,8 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
     }
   }
 
-  const dirty = history.steps.length > 0 && history.cursor > 0
+  const dirty = (history.steps.length > 0 && history.cursor > 0) || (!!cropDraft && !isFullFrame(cropDraft, frame.w, frame.h))
+  const pct = (v: number, of: number) => `${(v / of) * 100}%`
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !saving && onCancel()}>
@@ -251,6 +304,8 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
         className="flex h-[92vh] max-w-[min(96vw,1400px)] flex-col gap-2 p-3 sm:max-w-[min(96vw,1400px)]"
         closeLabel={tAll('common.close')}
         onInteractOutside={(e) => e.preventDefault()}
+        // Esc trong chế độ cắt chỉ thoát cắt, không đóng trình sửa
+        onEscapeKeyDown={(e) => cropDraft && e.preventDefault()}
       >
         <DialogTitle className="sr-only">{t('title')}</DialogTitle>
         <DialogDescription className="sr-only">{t('description')}</DialogDescription>
@@ -267,7 +322,9 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
               title={t(`tools.${id}`)}
               onClick={() => {
                 if (textAt) commitText()
+                if (id === 'crop') return enterCrop()
                 setCropDraft(null)
+                setHoverCursor(null)
                 setTool(id)
               }}
             >
@@ -316,7 +373,7 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
             size="sm"
             variant="ghost"
             onClick={() => {
-              setCropDraft(null)
+              if (cropDraft) exitCrop()
               setHistory(emptyHistory())
             }}
             disabled={!history.steps.length}
@@ -337,7 +394,7 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
                 ref={canvasRef}
                 data-testid="annotate-canvas"
                 className={cn('block max-h-[calc(92vh-9rem)] max-w-full touch-none select-none', tool === 'text' ? 'cursor-text' : 'cursor-crosshair')}
-                style={{ aspectRatio: `${frame.w} / ${frame.h}` }}
+                style={{ aspectRatio: `${frame.w} / ${frame.h}`, ...(tool === 'crop' ? { cursor: hoverCursor ?? 'crosshair' } : {}) }}
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
@@ -369,20 +426,76 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
                   style={{ left: textAt.screen.left, top: textAt.screen.top, color }}
                 />
               )}
-              {cropDraft && cropDraft.w >= 4 && cropDraft.h >= 4 && (
-                <div className="absolute right-2 bottom-2 flex gap-1">
-                  <Button type="button" size="sm" variant="secondary" onClick={() => setCropDraft(null)}>
-                    <XIcon /> {tAll('common.cancel')}
-                  </Button>
-                  <Button type="button" size="sm" onClick={applyCrop}>
-                    <CheckIcon /> {t('applyCrop')}
-                  </Button>
+              {cropDraft && (
+                <div className="pointer-events-none absolute inset-0 overflow-hidden" data-testid="crop-overlay">
+                  <div
+                    className="absolute border border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] [&>span]:drop-shadow-[0_0_1px_rgba(0,0,0,0.8)]"
+                    data-testid="crop-box"
+                    style={{
+                      left: pct(cropDraft.x, frame.w),
+                      top: pct(cropDraft.y, frame.h),
+                      width: pct(cropDraft.w, frame.w),
+                      height: pct(cropDraft.h, frame.h),
+                    }}
+                  >
+                    {/* lưới 1/3 */}
+                    <div className="absolute inset-y-0 left-1/3 w-px bg-white/50" />
+                    <div className="absolute inset-y-0 left-2/3 w-px bg-white/50" />
+                    <div className="absolute inset-x-0 top-1/3 h-px bg-white/50" />
+                    <div className="absolute inset-x-0 top-2/3 h-px bg-white/50" />
+                    {/* tay nắm góc hình chữ L */}
+                    <span className="absolute top-0 left-0 size-6 border-t-4 border-l-4 border-white" />
+                    <span className="absolute top-0 right-0 size-6 border-t-4 border-r-4 border-white" />
+                    <span className="absolute bottom-0 left-0 size-6 border-b-4 border-l-4 border-white" />
+                    <span className="absolute right-0 bottom-0 size-6 border-r-4 border-b-4 border-white" />
+                    {/* tay nắm giữa cạnh */}
+                    <span className="absolute top-0 left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-white" />
+                    <span className="absolute bottom-0 left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-white" />
+                    <span className="absolute top-1/2 left-0 h-8 w-1 -translate-y-1/2 rounded-full bg-white" />
+                    <span className="absolute top-1/2 right-0 h-8 w-1 -translate-y-1/2 rounded-full bg-white" />
+                    <span className="absolute top-3 left-1/2 -translate-x-1/2 rounded bg-black/60 px-1.5 py-0.5 font-mono text-[11px] text-white tabular-nums">
+                      {t('cropSize', { w: Math.round(cropDraft.w), h: Math.round(cropDraft.h) })}
+                    </span>
+                  </div>
                 </div>
               )}
             </div>
           )}
         </div>
 
+        {cropDraft ? (
+          <div className="flex flex-wrap items-center justify-between gap-2" data-testid="crop-bar">
+            <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label={t('aspectLabel')}>
+              {ASPECTS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={aspect === a.value}
+                  onClick={() => chooseAspect(a.value)}
+                  className={cn(
+                    'h-8 rounded-full border px-3 text-xs font-medium transition-colors hover:bg-accent',
+                    aspect === a.value && 'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
+                  )}
+                >
+                  {t(`aspect.${a.id}`)}
+                </button>
+              ))}
+              <Button type="button" size="sm" variant="ghost" onClick={() => chooseAspect(aspect)} title={t('resetCrop')}>
+                <RotateCcwIcon /> <span className="hidden sm:inline">{t('resetCrop')}</span>
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              <p className="hidden text-xs text-muted-foreground xl:block">{t('hints.crop')}</p>
+              <Button type="button" variant="ghost" onClick={exitCrop}>
+                <XIcon /> {tAll('common.cancel')}
+              </Button>
+              <Button type="button" onClick={applyCrop}>
+                <CheckIcon /> {t('applyCrop')}
+              </Button>
+            </div>
+          </div>
+        ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">{t(`hints.${tool}`)}</p>
           <div className="flex gap-2">
@@ -394,6 +507,7 @@ export function ImageAnnotator({ open, src, fileName, maxBytes, onCancel, onSave
             </Button>
           </div>
         </div>
+        )}
       </DialogContent>
     </Dialog>
   )

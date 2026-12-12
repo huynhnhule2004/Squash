@@ -228,8 +228,17 @@ test('D49: chú thích ảnh — cắt, che mờ, khoanh, mũi tên, chữ, hoà
     })
     .toBe(true)
   let box = (await cv.boundingBox())!
+  // D54: khung cắt hiện sẵn cả ảnh → kéo góc trên trái + góc dưới phải vào trong
   await page.getByRole('button', { name: 'Cắt', exact: true }).click()
-  await drag(box, 1200, 700, [40, 40], [1160, 660])
+  await expect(page.getByTestId('crop-box')).toContainText('1200 × 700')
+  // Esc chỉ thoát chế độ cắt, không đóng trình sửa
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('crop-box')).toHaveCount(0)
+  await expect(cv).toBeVisible()
+  await page.getByRole('button', { name: 'Cắt', exact: true }).click()
+  await drag(box, 1200, 700, [1, 1], [40, 40])
+  await drag(box, 1200, 700, [1199, 699], [1160, 660])
+  await expect(page.getByTestId('crop-box')).toContainText('1120 × 620')
   await page.getByRole('button', { name: 'Áp dụng' }).click()
   await expect.poll(() => cv.evaluate((c: HTMLCanvasElement) => `${c.width}x${c.height}`)).toBe('1120x620')
   box = (await cv.boundingBox())!

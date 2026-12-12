@@ -603,6 +603,20 @@
     "viewAll": "Xem tất cả",
     "back": "Tri thức",
     "errorTitle": "Không tải được bài",
-    "preview": "Xem trước"
+    "preview": "Xem trước",
+    "mentionList": "Gợi ý thành viên",
+    "mentionAll": "Báo cho mọi thành viên dự án",
+    "mentionHint": "Gõ @ để tag người liên quan (hoặc @all) — họ sẽ nhận thông báo"
+  },
+  "notifications": {
+    "title": "Thông báo",
+    "open": "Thông báo",
+    "openUnread": "Thông báo ({count} chưa đọc)",
+    "markAll": "Đọc hết",
+    "empty": "Chưa có thông báo. Khi ai đó tag @tên bạn hoặc @all, thông báo sẽ hiện ở đây.",
+    "loading": "Đang tải…",
+    "error": "Không tải được thông báo",
+    "mentionPost": "{name} đã nhắc bạn trong bài “{title}”",
+    "mentionComment": "{name} đã nhắc bạn trong bình luận ở bài “{title}”"
   }
 }

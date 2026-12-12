@@ -1,6 +1,7 @@
 import { CommandPalette } from '@/components/layout/command-palette'
 import { Logo } from '@/components/layout/logo'
 import { MobileSidebar } from '@/components/layout/mobile-sidebar'
+import { NotificationBell } from '@/components/layout/notification-bell'
 import { SidebarNav } from '@/components/layout/sidebar'
 import { UserMenu } from '@/components/layout/user-menu'
 import { listMyProjects } from '@/lib/services/projects'
@@ -32,6 +33,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
             <CommandPalette />
           </div>
           <div className="flex items-center gap-2">
+            <NotificationBell />
             <UserMenu user={{ name: user.name, email: user.email, image: user.image }} />
           </div>
         </header>

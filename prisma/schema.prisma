@@ -14,29 +14,31 @@ datasource db {
 // ─── Tài khoản ────────────────────────────────────────────────────────────────
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique // luôn lowercase (D15)
-  name          String
-  image         String?
-  emailVerified DateTime?
-  passwordHash  String? // null với user chỉ dùng Google (D22)
-  locale        String? // 'vi' | 'en' (D21)
-  sessionVersion Int      @default(0) // D32: tăng để vô hiệu mọi JWT cũ
-  createdAt     DateTime  @default(now())
+  id             String    @id @default(cuid())
+  email          String    @unique // luôn lowercase (D15)
+  name           String
+  image          String?
+  emailVerified  DateTime?
+  passwordHash   String? // null với user chỉ dùng Google (D22)
+  locale         String? // 'vi' | 'en' (D21)
+  sessionVersion Int       @default(0) // D32: tăng để vô hiệu mọi JWT cũ
+  createdAt      DateTime  @default(now())
 
-  accounts         Account[]
-  memberships      ProjectMember[]
-  reportedIssues   Issue[]         @relation("IssueReporter")
-  assignedIssues   Issue[]         @relation("IssueAssignee")
-  attachments      Attachment[]
-  comments         Comment[]
-  activities       Activity[]
-  importFiles      ImportFile[]
-  claimedInvites   ProjectInvite[] @relation("InviteClaimer")
-  invitesSent      ProjectInvite[] @relation("InviteInviter")
-  posts            Post[]
-  postComments     PostComment[]
-  postReads        PostRead[]
+  accounts        Account[]
+  memberships     ProjectMember[]
+  reportedIssues  Issue[]         @relation("IssueReporter")
+  assignedIssues  Issue[]         @relation("IssueAssignee")
+  attachments     Attachment[]
+  comments        Comment[]
+  activities      Activity[]
+  importFiles     ImportFile[]
+  claimedInvites  ProjectInvite[] @relation("InviteClaimer")
+  invitesSent     ProjectInvite[] @relation("InviteInviter")
+  posts           Post[]
+  postComments    PostComment[]
+  postReads       PostRead[]
+  notifications   Notification[]  @relation("NotificationUser")
+  notificationsBy Notification[]  @relation("NotificationActor")
 }
 
 // Chuẩn Auth.js — dùng cho Google (D22). Không có Session/VerificationToken (session JWT, D16).
@@ -62,14 +64,14 @@ model Account {
 // ─── Dự án & thành viên ──────────────────────────────────────────────────────
 
 model Project {
-  id           String    @id @default(cuid())
-  name         String
-  key          String    @unique // 2–6 chữ in hoa, vd "OVF"
-  description  String?
-  issueCounter Int       @default(0)
-  archivedAt   DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @default(now()) @updatedAt
+  id               String    @id @default(cuid())
+  name             String
+  key              String    @unique // 2–6 chữ in hoa, vd "OVF"
+  description      String?
+  issueCounter     Int       @default(0)
+  archivedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @default(now()) @updatedAt
   // D47: tích hợp GitHub Issues — token mã hoá AES-256-GCM (lib/github/crypto), không trả về client
   githubRepo       String? // "owner/repo"
   githubTokenEnc   String?
@@ -84,6 +86,7 @@ model Project {
   importPresets ImportPreset[]
   importFiles   ImportFile[]
   posts         Post[]
+  notifications Notification[]
 }
 
 enum Role {
@@ -105,11 +108,11 @@ model ProjectMember {
 }
 
 model ProjectInvite {
-  id        String   @id @default(cuid())
-  projectId String
-  email     String // lowercase (D15)
-  role      Role     @default(MEMBER)
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  projectId   String
+  email       String // lowercase (D15)
+  role        Role      @default(MEMBER)
+  createdAt   DateTime  @default(now())
   invitedById String?
   // D31: user mật khẩu (email chưa xác minh) đăng ký đúng email → chờ Owner duyệt
   claimedById String?
@@ -183,21 +186,21 @@ model Status {
 // ─── Bug ─────────────────────────────────────────────────────────────────────
 
 model Issue {
-  id            String    @id @default(cuid())
-  projectId     String
-  number        Int
-  title         String
-  statusId      String
-  assigneeId    String?
-  reporterId    String
-  values        Json      @default("{}") // { [field.key]: value }
-  searchText    String    @default("") // normalizeVi(title + giá trị text) — D5
-  importBatchId String? // D1
+  id                String    @id @default(cuid())
+  projectId         String
+  number            Int
+  title             String
+  statusId          String
+  assigneeId        String?
+  reporterId        String
+  values            Json      @default("{}") // { [field.key]: value }
+  searchText        String    @default("") // normalizeVi(title + giá trị text) — D5
+  importBatchId     String? // D1
   githubIssueNumber Int? // D47
   githubIssueUrl    String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  deletedAt     DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
 
   project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   status   Status  @relation(fields: [statusId], references: [id], onDelete: Restrict)
@@ -322,11 +325,12 @@ model Post {
   updatedAt  DateTime  @default(now()) // đổi khi sửa NỘI DUNG (không đổi khi ghim) — để báo chưa đọc lại
   deletedAt  DateTime?
 
-  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  author      User          @relation(fields: [authorId], references: [id], onDelete: Restrict)
-  comments    PostComment[]
-  reads       PostRead[]
-  attachments Attachment[]
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author        User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  comments      PostComment[]
+  reads         PostRead[]
+  attachments   Attachment[]
+  notifications Notification[]
 
   @@index([projectId, pinnedAt, createdAt])
   @@index([projectId, type])
@@ -342,8 +346,9 @@ model PostComment {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  post          Post           @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author        User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  notifications Notification[]
 
   @@index([postId, createdAt])
 }
@@ -357,5 +362,32 @@ model PostRead {
   post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@id([userId, postId])
+  @@index([postId])
+}
+
+// ─── Thông báo trong app (D52) ────────────────────────────────────────────────
+
+enum NotificationType {
+  MENTION
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String // người nhận
+  projectId String
+  actorId   String // người tag
+  type      NotificationType
+  postId    String
+  commentId String?
+  createdAt DateTime         @default(now())
+  readAt    DateTime?
+
+  user    User         @relation("NotificationUser", fields: [userId], references: [id], onDelete: Cascade)
+  actor   User         @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  project Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  post    Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment PostComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
   @@index([postId])
 }

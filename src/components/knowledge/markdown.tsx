@@ -1,15 +1,19 @@
+'use client'
+
 import Link from 'next/link'
 import { Fragment } from 'react'
 import { parseMarkdown, type Inline } from '@/lib/markdown/parse'
+import { useMentionMembers, withMentions } from './mention-textarea'
 
 /** D50: dựng markdown tối giản thành React — không HTML thô. */
 function InlineNodes({ nodes }: { nodes: Inline[] }) {
+  const members = useMentionMembers()
   return (
     <>
       {nodes.map((n, i) => {
         switch (n.t) {
           case 'text':
-            return <Fragment key={i}>{n.v}</Fragment>
+            return <Fragment key={i}>{withMentions(n.v, members)}</Fragment>
           case 'br':
             return <br key={i} />
           case 'bold':

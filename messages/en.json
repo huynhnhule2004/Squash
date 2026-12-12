@@ -603,6 +603,20 @@
     "viewAll": "View all",
     "back": "Knowledge",
     "errorTitle": "Could not load the post",
-    "preview": "Preview"
+    "preview": "Preview",
+    "mentionList": "Member suggestions",
+    "mentionAll": "Notify every project member",
+    "mentionHint": "Type @ to tag the people involved (or @all) — they will be notified"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "open": "Notifications",
+    "openUnread": "Notifications ({count} unread)",
+    "markAll": "Mark all read",
+    "empty": "No notifications yet. When someone tags @you or @all, it shows up here.",
+    "loading": "Loading…",
+    "error": "Could not load notifications",
+    "mentionPost": "{name} mentioned you in “{title}”",
+    "mentionComment": "{name} mentioned you in a comment on “{title}”"
   }
 }

@@ -58,7 +58,7 @@ test('tạo dự án → log bug có ảnh → tìm "tran chu" → export xlsx +
   }, PNG)
   await expect(page.locator('ul[aria-label="File đính kèm"] img')).toHaveCount(1)
   await page.locator('#v-actual_result').press('Control+Enter')
-  await expect(page).toHaveURL(`/p/${key}/1`)
+  await expect(page).toHaveURL(`/p/${key}/1`, { timeout: 20_000 }) // lần đầu mở trang chi tiết: dev server còn biên dịch
   await expect(page.getByRole('heading', { name: 'Tràn chữ ở nút Đăng ký' })).toBeVisible()
 
   // Đổi Priority → lịch sử
@@ -134,7 +134,7 @@ test('luồng chính bằng tiếng Anh: không có key thiếu dạng "issues.x
   for (const path of [`/p/${key}`, `/p/${key}/new`, `/p/${key}/settings/template`, `/p/${key}/settings/statuses`, `/p/${key}/settings/members`, `/p/${key}/settings/github`, `/p/${key}/import`, `/p/${key}/knowledge`, `/p/${key}/knowledge/new`]) {
     await page.goto(path)
     const body = await page.locator('body').innerText()
-    expect(body, path).not.toMatch(/\b(common|auth|nav|home|projects|members|template|statuses|issues|list|search|import|export|errors|fieldTypes|activity|github|annotate|knowledge)\.(?!com\b)[a-zA-Z]+\b/)
+    expect(body, path).not.toMatch(/\b(common|auth|nav|home|projects|members|template|statuses|issues|list|search|import|export|errors|fieldTypes|activity|github|annotate|knowledge|notifications)\.(?!com\b)[a-zA-Z]+\b/)
   }
 })
 
@@ -384,6 +384,75 @@ test('D50: tri thức — Member đăng bài "Đã chốt" có link bug + ảnh;
   const postId = postUrl.split('/').pop()
   const res = await member.request.put(`/api/projects/${key}/posts/${postId}/pin`, { data: { pinned: false } })
   expect(res.status()).toBe(403)
+
+  await ownerCtx.close()
+  await memberCtx.close()
+})
+
+test('D52: tag @tên trong câu hỏi + bình luận → người được tag thấy chuông, bấm mở đúng bài / bình luận', async ({ browser }) => {
+  test.setTimeout(120_000)
+  const ownerCtx = await browser.newContext()
+  const memberCtx = await browser.newContext()
+  const owner = await ownerCtx.newPage()
+  const member = await memberCtx.newPage()
+  const memberEmail = await register(member, 'Huỳnh Như')
+  await register(owner, 'Trưởng Nhóm QA')
+  const key = randomKey()
+  await owner.getByRole('link', { name: 'Tạo dự án' }).first().click()
+  await owner.getByLabel('Tên dự án').fill('Tag tên')
+  await owner.getByLabel('Key').fill(key)
+  await owner.getByRole('radio', { name: /Trống/ }).click()
+  await owner.getByRole('button', { name: 'Tạo dự án' }).click()
+  await expect(owner).toHaveURL(`/p/${key}`, { timeout: 20_000 })
+  await owner.goto(`/p/${key}/settings/members`)
+  await owner.locator('#invite-email').fill(memberEmail)
+  await owner.getByRole('button', { name: 'Mời' }).click()
+  await owner.getByRole('button', { name: 'Duyệt' }).click({ timeout: 20_000 })
+  await expect(owner.getByRole('button', { name: 'Duyệt' })).toHaveCount(0, { timeout: 20_000 })
+
+  // Owner viết câu hỏi, gõ "@nhu" (không dấu) → chọn trong gợi ý
+  await owner.goto(`/p/${key}/knowledge/new`)
+  await owner.getByRole('radio', { name: 'Hỏi đáp' }).click()
+  await owner.getByLabel('Tiêu đề').fill('Token đăng nhập hết hạn sau bao lâu?')
+  const body = owner.locator('#post-body')
+  await body.click()
+  await body.pressSequentially('Nhờ @nhu', { delay: 20 })
+  const option = owner.getByRole('option', { name: /Huỳnh Như/ })
+  await expect(option).toBeVisible()
+  await owner.keyboard.press('Enter')
+  await expect(body).toHaveValue('Nhờ @Huỳnh Như ')
+  await body.pressSequentially('trả lời giúp', { delay: 10 })
+  await owner.getByRole('button', { name: 'Đăng bài' }).click()
+  await expect(owner).toHaveURL(new RegExp(`/p/${key}/knowledge/c[a-z0-9]{20,}$`), { timeout: 20_000 })
+  const postUrl = owner.url()
+  await expect(owner.getByTestId('post-body').locator('[data-mention]')).toHaveText('@Huỳnh Như')
+  await expect(owner.getByTestId('notification-count')).toHaveCount(0) // không tự báo mình
+
+  // Member thấy chuông có 1, bấm mở đúng bài → hết số
+  await member.goto('/')
+  await expect(member.getByTestId('notification-count')).toHaveText('1', { timeout: 20_000 })
+  await member.getByRole('button', { name: /Thông báo/ }).click()
+  await member.getByRole('button', { name: /Trưởng Nhóm QA đã nhắc bạn trong bài “Token đăng nhập hết hạn sau bao lâu\?”/ }).click()
+  await expect(member).toHaveURL(postUrl)
+  await expect(member.getByRole('heading', { name: 'Token đăng nhập hết hạn sau bao lâu?' })).toBeVisible()
+  await expect(member.getByTestId('notification-count')).toHaveCount(0, { timeout: 15_000 })
+
+  // Member trả lời, tag lại Owner bằng gợi ý chuột
+  const box = member.getByPlaceholder(/Viết bình luận/)
+  await box.click()
+  await box.pressSequentially('@Trư', { delay: 20 })
+  await member.getByRole('option', { name: /Trưởng Nhóm QA/ }).click()
+  await box.pressSequentially('30 phút nhé', { delay: 10 })
+  await member.getByRole('button', { name: 'Gửi' }).click()
+  await expect(member.getByRole('heading', { name: 'Bình luận (1)' })).toBeVisible({ timeout: 15_000 })
+  await expect(member.locator('li [data-mention]').first()).toHaveText('@Trưởng Nhóm QA')
+
+  await owner.goto(`/p/${key}`)
+  await expect(owner.getByTestId('notification-count')).toHaveText('1', { timeout: 20_000 })
+  await owner.getByRole('button', { name: /Thông báo/ }).click()
+  await owner.getByRole('button', { name: /Huỳnh Như đã nhắc bạn trong bình luận/ }).click()
+  await expect(owner).toHaveURL(new RegExp(`${postUrl.split('/').pop()}#c-`))
+  await expect(owner.locator('li[data-focused]')).toContainText('30 phút nhé')
 
   await ownerCtx.close()
   await memberCtx.close()

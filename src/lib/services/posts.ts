@@ -6,6 +6,7 @@ import { requireMember, type Actor } from '@/lib/permissions'
 import { normalizeVi } from '@/lib/search/normalize'
 import { storage } from '@/lib/storage'
 import { fileUrl } from './attachments'
+import { markPostNotificationsRead, notifyMentions } from './notifications'
 import { escapeLike, makeSnippet } from './search'
 import type { PostInput, PostTypeValue } from '@/lib/validators/posts'
 
@@ -160,6 +161,7 @@ export async function getPost(actor: Actor, key: string, id: string) {
     create: { userId: actor.id, postId: p.id },
     update: { readAt: new Date() },
   })
+  await markPostNotificationsRead(actor.id, p.id)
   const isAuthor = p.authorId === actor.id
   return {
     id: p.id,
@@ -234,6 +236,7 @@ export async function createPost(actor: Actor, key: string, input: PostInput) {
     await tx.postRead.create({
       data: { userId: actor.id, postId: p.id, readAt: now },
     })
+    await notifyMentions(tx, { projectId: project.id, actorId: actor.id, postId: p.id, text: `${input.title}\n${input.body}` })
     return p
   })
 }
@@ -257,6 +260,13 @@ export async function updatePost(actor: Actor, key: string, id: string, input: P
     })
     const old = await linkImages(tx, project.id, p.id, input.images)
     await dropStale(tx, old)
+    await notifyMentions(tx, {
+      projectId: project.id,
+      actorId: actor.id,
+      postId: p.id,
+      text: `${input.title}\n${input.body}`,
+      previousText: `${p.title}\n${p.body}`,
+    })
     await tx.postRead.upsert({
       where: { userId_postId: { userId: actor.id, postId: p.id } },
       create: { userId: actor.id, postId: p.id, readAt: now },
@@ -294,15 +304,13 @@ export async function pinPost(actor: Actor, key: string, id: string, pinned: boo
 export async function addPostComment(actor: Actor, key: string, id: string, body: string) {
   const { project } = await requireMember(actor, key, { write: true })
   const p = await postOf(project.id, id)
-  return prisma.postComment.create({
-    data: { postId: p.id, authorId: actor.id, body },
-    select: {
-      id: true,
-      body: true,
-      createdAt: true,
-      updatedAt: true,
-      author: authorSel,
-    },
+  return prisma.$transaction(async (tx) => {
+    const c = await tx.postComment.create({
+      data: { postId: p.id, authorId: actor.id, body },
+      select: { id: true, body: true, createdAt: true, updatedAt: true, author: authorSel },
+    })
+    await notifyMentions(tx, { projectId: project.id, actorId: actor.id, postId: p.id, commentId: c.id, text: body })
+    return c
   })
 }
 
@@ -320,10 +328,10 @@ export async function editPostComment(actor: Actor, key: string, id: string, com
   const p = await postOf(project.id, id)
   const c = await commentOf(p.id, commentId)
   if (c.authorId !== actor.id) throw AppError.forbidden()
-  return prisma.postComment.update({
-    where: { id: c.id },
-    data: { body },
-    select: { id: true, body: true, updatedAt: true },
+  return prisma.$transaction(async (tx) => {
+    const r = await tx.postComment.update({ where: { id: c.id }, data: { body }, select: { id: true, body: true, updatedAt: true } })
+    await notifyMentions(tx, { projectId: project.id, actorId: actor.id, postId: p.id, commentId: c.id, text: body, previousText: c.body })
+    return r
   })
 }
 
@@ -380,4 +388,15 @@ export async function searchPosts(actor: Actor, q: string, limit = 10): Promise<
     title: r.title,
     snippet: makeSnippet(`${r.title} · ${plainText(r.body)}`, q),
   }))
+}
+
+/** Thành viên để gợi ý khi gõ "@" (D52). */
+export async function mentionableMembers(actor: Actor, key: string) {
+  const { project } = await requireMember(actor, key)
+  const rows = await prisma.projectMember.findMany({
+    where: { projectId: project.id },
+    select: { user: { select: { id: true, name: true, email: true, image: true } } },
+    orderBy: { user: { name: 'asc' } },
+  })
+  return rows.map((r) => r.user)
 }

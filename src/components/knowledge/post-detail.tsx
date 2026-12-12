@@ -3,12 +3,12 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useFormatter, useTranslations } from 'next-intl'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ArrowLeftIcon, PencilIcon, PinIcon, PinOffIcon, Trash2Icon } from 'lucide-react'
 import { Confirm } from '@/components/common/confirm'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
+import { MentionMembersProvider, MentionTextarea, useMentionMembers, withMentions } from './mention-textarea'
 import { api, errorMessage } from '@/lib/client/api'
 import type { PostTypeValue } from '@/lib/validators/posts'
 import { Markdown } from './markdown'
@@ -69,105 +69,107 @@ export function PostDetail({
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
-      <div className="grid gap-3">
-        <Link
-          href={`/p/${projectKey}/knowledge`}
-          className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeftIcon className="size-4" /> {t('back')}
-        </Link>
-        <div className="flex flex-wrap items-center gap-2">
-          <PostTypeBadge type={post.type} />
-          {post.pinnedAt && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
-              <PinIcon className="size-3" /> {t('pinned')}
-            </span>
-          )}
-          {!readOnly && (
-            <div className="ml-auto flex flex-wrap gap-1">
-              {post.can.pin && (
-                <Button size="sm" variant="outline" onClick={() => void togglePin()}>
-                  {post.pinnedAt ? <PinOffIcon /> : <PinIcon />} {post.pinnedAt ? t('unpin') : t('pin')}
-                </Button>
-              )}
-              {post.can.edit && (
-                <Button size="sm" variant="outline" asChild>
-                  <Link href={`/p/${projectKey}/knowledge/${post.id}/edit`}>
-                    <PencilIcon /> {t('edit')}
-                  </Link>
-                </Button>
-              )}
-              {post.can.delete && (
-                <Confirm
-                  title={t('delete')}
-                  description={t('deleteConfirm')}
-                  confirmLabel={tAll('common.delete')}
-                  onConfirm={async () => {
-                    try {
-                      await api(base, { method: 'DELETE' })
-                      toast.success(t('deleted'))
-                      router.push(`/p/${projectKey}/knowledge`)
-                      router.refresh()
-                    } catch (e) {
-                      toast.error(errorMessage(e, tAll))
+    <MentionMembersProvider projectKey={projectKey}>
+      <div className="mx-auto grid w-full max-w-3xl gap-6">
+        <div className="grid gap-3">
+          <Link
+            href={`/p/${projectKey}/knowledge`}
+            className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeftIcon className="size-4" /> {t('back')}
+          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <PostTypeBadge type={post.type} />
+            {post.pinnedAt && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                <PinIcon className="size-3" /> {t('pinned')}
+              </span>
+            )}
+            {!readOnly && (
+              <div className="ml-auto flex flex-wrap gap-1">
+                {post.can.pin && (
+                  <Button size="sm" variant="outline" onClick={() => void togglePin()}>
+                    {post.pinnedAt ? <PinOffIcon /> : <PinIcon />} {post.pinnedAt ? t('unpin') : t('pin')}
+                  </Button>
+                )}
+                {post.can.edit && (
+                  <Button size="sm" variant="outline" asChild>
+                    <Link href={`/p/${projectKey}/knowledge/${post.id}/edit`}>
+                      <PencilIcon /> {t('edit')}
+                    </Link>
+                  </Button>
+                )}
+                {post.can.delete && (
+                  <Confirm
+                    title={t('delete')}
+                    description={t('deleteConfirm')}
+                    confirmLabel={tAll('common.delete')}
+                    onConfirm={async () => {
+                      try {
+                        await api(base, { method: 'DELETE' })
+                        toast.success(t('deleted'))
+                        router.push(`/p/${projectKey}/knowledge`)
+                        router.refresh()
+                      } catch (e) {
+                        toast.error(errorMessage(e, tAll))
+                      }
+                    }}
+                    trigger={
+                      <Button size="sm" variant="outline" aria-label={t('delete')}>
+                        <Trash2Icon /> {tAll('common.delete')}
+                      </Button>
                     }
-                  }}
-                  trigger={
-                    <Button size="sm" variant="outline" aria-label={t('delete')}>
-                      <Trash2Icon /> {tAll('common.delete')}
-                    </Button>
-                  }
-                />
-              )}
-            </div>
-          )}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight break-words">{post.title}</h1>
+          <p className="text-xs text-muted-foreground">
+            {t('byline', {
+              name: post.author.name ?? '—',
+              time: format.dateTime(new Date(post.createdAt), {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
+            })}
+            {edited && ` · ${t('edited')}`}
+          </p>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight break-words">{post.title}</h1>
-        <p className="text-xs text-muted-foreground">
-          {t('byline', {
-            name: post.author.name ?? '—',
-            time: format.dateTime(new Date(post.createdAt), {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            }),
-          })}
-          {edited && ` · ${t('edited')}`}
-        </p>
+
+        {post.body && <Markdown source={post.body} projectKey={projectKey} />}
+
+        {post.images.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {post.images.map((img) => (
+              <a
+                key={img.id}
+                href={img.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block overflow-hidden rounded-md border"
+              >
+                {img.mimeType.startsWith('video/') ? (
+                  <video src={img.url} controls className="aspect-video w-full bg-black" />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element -- ảnh người dùng qua /api/files
+                  <img src={img.url} alt={img.fileName} className="aspect-video w-full object-cover" />
+                )}
+              </a>
+            ))}
+          </div>
+        )}
+
+        <PostComments
+          base={base}
+          comments={post.comments}
+          currentUserId={currentUserId}
+          isOwner={isOwner}
+          readOnly={readOnly}
+          onChanged={() => router.refresh()}
+        />
       </div>
-
-      {post.body && <Markdown source={post.body} projectKey={projectKey} />}
-
-      {post.images.length > 0 && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {post.images.map((img) => (
-            <a
-              key={img.id}
-              href={img.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block overflow-hidden rounded-md border"
-            >
-              {img.mimeType.startsWith('video/') ? (
-                <video src={img.url} controls className="aspect-video w-full bg-black" />
-              ) : (
-                // eslint-disable-next-line @next/next/no-img-element -- ảnh người dùng qua /api/files
-                <img src={img.url} alt={img.fileName} className="aspect-video w-full object-cover" />
-              )}
-            </a>
-          ))}
-        </div>
-      )}
-
-      <PostComments
-        base={base}
-        comments={post.comments}
-        currentUserId={currentUserId}
-        isOwner={isOwner}
-        readOnly={readOnly}
-        onChanged={() => router.refresh()}
-      />
-    </div>
+    </MentionMembersProvider>
   )
 }
 
@@ -195,6 +197,23 @@ function PostComments({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editBody, setEditBody] = useState('')
   const sending = useRef(false)
+  const members = useMentionMembers()
+  // Mở từ thông báo (#c-<id>): cuộn tới bình luận + tô sáng (điều hướng client không kích hoạt :target)
+  const [focused, setFocused] = useState<string | null>(null)
+  useEffect(() => {
+    const go = () => {
+      const id = window.location.hash.startsWith('#c-') ? window.location.hash.slice(3) : null
+      if (!id) return
+      document.getElementById(`c-${id}`)?.scrollIntoView({ block: 'center' })
+      setFocused(id)
+    }
+    const timer = setTimeout(go, 0)
+    window.addEventListener('hashchange', go)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('hashchange', go)
+    }
+  }, [comments.length])
 
   async function send() {
     if (!body.trim() || sending.current) return
@@ -241,7 +260,12 @@ function PostComments({
             const mine = c.author.id === currentUserId
             const edited = new Date(c.updatedAt).getTime() - new Date(c.createdAt).getTime() > 1000
             return (
-              <li key={c.id} className="grid gap-1 rounded-lg border bg-card p-3">
+              <li
+                key={c.id}
+                id={`c-${c.id}`}
+                data-focused={focused === c.id || undefined}
+                className="grid scroll-mt-20 gap-1 rounded-lg border bg-card p-3 data-[focused]:ring-2 data-[focused]:ring-primary"
+              >
                 <div className="flex items-center gap-2 text-sm">
                   <span className="font-medium">{c.author.name}</span>
                   <span className="text-xs text-muted-foreground">
@@ -291,9 +315,9 @@ function PostComments({
                 </div>
                 {editingId === c.id ? (
                   <div className="grid gap-2">
-                    <Textarea
+                    <MentionTextarea
                       value={editBody}
-                      onChange={(e) => setEditBody(e.target.value)}
+                      onChange={setEditBody}
                       rows={3}
                       aria-label={t('editComment')}
                       autoFocus
@@ -315,7 +339,7 @@ function PostComments({
                     </div>
                   </div>
                 ) : (
-                  <p className="text-sm break-words whitespace-pre-wrap">{c.body}</p>
+                  <p className="text-sm break-words whitespace-pre-wrap">{withMentions(c.body, members)}</p>
                 )}
               </li>
             )
@@ -324,12 +348,12 @@ function PostComments({
       )}
       {!readOnly && (
         <div className="grid gap-2">
-          <Textarea
+          <MentionTextarea
             value={body}
             rows={3}
             placeholder={t('commentPlaceholder')}
             aria-label={tK('comments', { count: comments.length })}
-            onChange={(e) => setBody(e.target.value)}
+            onChange={setBody}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault()

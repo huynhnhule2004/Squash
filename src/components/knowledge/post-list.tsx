@@ -52,8 +52,7 @@ export function PostList({
   return (
     <div className="mx-auto grid w-full max-w-4xl gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-mono text-xs text-muted-foreground">{projectKey}</p>
+        <div className="grid gap-0.5">
           <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
           <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
         </div>
@@ -67,17 +66,20 @@ export function PostList({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1" role="group" aria-label={t('type')}>
+        <div className="flex items-center rounded-md border bg-muted/60 p-0.5" role="group" aria-label={t('type')}>
           {[undefined, ...POST_TYPES].map((ty) => (
-            <Button
+            <button
               key={ty ?? 'all'}
-              size="sm"
-              variant={type === ty ? 'secondary' : 'ghost'}
+              type="button"
               aria-pressed={type === ty}
               onClick={() => update({ type: ty ?? null })}
+              className={cn(
+                'h-7 rounded-[5px] px-2.5 text-[13px] whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
+                type === ty && 'bg-background font-medium text-foreground shadow-sm dark:bg-input/60',
+              )}
             >
               {ty ? t(`type${ty}`) : t('all')}
-            </Button>
+            </button>
           ))}
         </div>
         <div className="relative ml-auto w-full sm:w-64">
@@ -87,7 +89,8 @@ export function PostList({
             onChange={(e) => setText(e.target.value)}
             placeholder={t('searchPlaceholder')}
             aria-label={t('searchPlaceholder')}
-            className="pl-8"
+            className="h-8 pl-8 text-[13px]"
+            type="search"
           />
         </div>
       </div>
@@ -99,46 +102,58 @@ export function PostList({
           {!filtered && <p className="text-sm text-muted-foreground">{t('emptyHint')}</p>}
         </div>
       ) : (
-        <ul className={cn('grid gap-2 transition-opacity', pending && 'opacity-60')} data-testid="post-list">
-          {items.map((p) => (
-            <li key={p.id}>
-              <Link
-                href={`/p/${projectKey}/knowledge/${p.id}`}
-                className={cn(
-                  'grid gap-1.5 rounded-lg border bg-card p-4 transition-colors hover:bg-accent/50',
-                  p.pinnedAt && 'border-primary/40',
-                )}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <PostTypeBadge type={p.type} />
-                  {p.pinnedAt && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
-                      <PinIcon className="size-3" /> {t('pinned')}
-                    </span>
-                  )}
-                  {p.unread && (
-                    <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{t('new')}</span>
-                  )}
-                </div>
-                <h2 className={cn('text-base break-words', p.unread ? 'font-semibold' : 'font-medium')}>{p.title}</h2>
-                {p.excerpt && <p className="line-clamp-2 text-sm break-words text-muted-foreground">{p.excerpt}</p>}
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span>
-                    {t('byline', {
-                      name: p.author.name ?? '—',
-                      time: format.relativeTime(new Date(p.createdAt)),
-                    })}
-                  </span>
-                  {p.commentCount > 0 && (
-                    <span className="inline-flex items-center gap-1">
-                      <MessageSquareIcon className="size-3" /> {t('commentCount', { count: p.commentCount })}
-                    </span>
-                  )}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className={cn('grid gap-5 transition-opacity', pending && 'opacity-60')} data-testid="post-list">
+          {[
+            { key: 'pinned', label: t('pinned'), rows: items.filter((p) => p.pinnedAt) },
+            { key: 'other', label: t('otherPosts'), rows: items.filter((p) => !p.pinnedAt) },
+          ]
+            .filter((g) => g.rows.length)
+            .map((g) => (
+              <section key={g.key} className="grid gap-1.5" aria-label={g.label}>
+                <h2 className="flex items-center gap-1.5 px-1 text-xs font-medium text-muted-foreground">
+                  {g.key === 'pinned' && <PinIcon className="size-3 text-primary" aria-hidden />}
+                  {g.label}
+                </h2>
+                <ul className="overflow-hidden rounded-lg border bg-card">
+                  {g.rows.map((p) => (
+                    <li key={p.id} className="border-b last:border-b-0">
+                      <Link
+                        href={`/p/${projectKey}/knowledge/${p.id}`}
+                        className="flex gap-3 px-4 py-3 outline-none hover:bg-muted focus-visible:bg-muted"
+                      >
+                        <span className={cn('mt-2 size-2 shrink-0 rounded-full', p.unread ? 'bg-primary' : 'bg-transparent')} aria-hidden />
+                        <span className="grid min-w-0 flex-1 gap-1">
+                          <span className="flex min-w-0 items-center gap-2">
+                            <PostTypeBadge type={p.type} />
+                            <span className={cn('min-w-0 truncate text-sm', p.unread ? 'font-semibold' : 'font-medium')}>{p.title}</span>
+                            {p.unread && (
+                              <span className="shrink-0 rounded bg-primary px-1.5 py-px text-[10px] font-bold text-primary-foreground">
+                                {t('new')}
+                              </span>
+                            )}
+                          </span>
+                          {p.excerpt && <span className="truncate text-[13px] text-muted-foreground">{p.excerpt}</span>}
+                          <span className="flex items-center gap-3 text-xs text-muted-foreground">
+                            <span>
+                              {t('byline', {
+                                name: p.author.name ?? '—',
+                                time: format.relativeTime(new Date(p.createdAt)),
+                              })}
+                            </span>
+                            {p.commentCount > 0 && (
+                              <span className="inline-flex items-center gap-1">
+                                <MessageSquareIcon className="size-3" /> {t('commentCount', { count: p.commentCount })}
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+        </div>
       )}
     </div>
   )

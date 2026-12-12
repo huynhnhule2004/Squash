@@ -48,15 +48,22 @@ export async function listProjectsWithStats(actor: Actor) {
   })
   if (projects.length === 0) return []
   const ids = projects.map((p) => p.id)
-  const [openCounts, lastIssue] = await Promise.all([
+  const [openCounts, mineCounts, lastIssue] = await Promise.all([
     prisma.issue.groupBy({
       by: ['projectId'],
       where: { projectId: { in: ids }, deletedAt: null, status: { category: { not: 'DONE' } } },
       _count: { _all: true },
     }),
+    // D56: bug đang mở giao cho tôi (cột "Giao cho tôi" ở trang chủ)
+    prisma.issue.groupBy({
+      by: ['projectId'],
+      where: { projectId: { in: ids }, deletedAt: null, assigneeId: actor.id, status: { category: { not: 'DONE' } } },
+      _count: { _all: true },
+    }),
     prisma.issue.groupBy({ by: ['projectId'], where: { projectId: { in: ids } }, _max: { updatedAt: true } }),
   ])
   const open = new Map(openCounts.map((c) => [c.projectId, c._count._all]))
+  const mine = new Map(mineCounts.map((c) => [c.projectId, c._count._all]))
   const last = new Map(lastIssue.map((c) => [c.projectId, c._max.updatedAt]))
   return projects.map((p) => {
     const issueAt = last.get(p.id)
@@ -69,6 +76,7 @@ export async function listProjectsWithStats(actor: Actor) {
       archivedAt: p.archivedAt,
       role: p.members[0]?.role ?? 'MEMBER',
       openCount: open.get(p.id) ?? 0,
+      mineCount: mine.get(p.id) ?? 0,
       updatedAt,
     }
   })
@@ -136,4 +144,40 @@ export async function updateProject(actor: Actor, key: string, input: UpdateProj
 
 export async function archiveProject(actor: Actor, key: string) {
   return updateProject(actor, key, { archived: true })
+}
+
+/**
+ * D56 — hai khối bên phải trang chủ: bug đang mở giao cho tôi (mọi dự án chưa lưu trữ) và bug mới nhất
+ * trong các dự án của tôi. Chỉ đọc dự án mình là thành viên (lọc theo ProjectMember).
+ */
+export async function homeFeed(actor: Actor, limit = 6) {
+  const where = { deletedAt: null, project: { archivedAt: null, members: { some: { userId: actor.id } } } }
+  const select = {
+    number: true,
+    title: true,
+    createdAt: true,
+    project: { select: { key: true, name: true } },
+    status: { select: { name: true, color: true } },
+    reporter: { select: { id: true, name: true, image: true } },
+  } as const
+  const [assigned, assignedTotal, latest] = await Promise.all([
+    prisma.issue.findMany({
+      where: { ...where, assigneeId: actor.id, status: { category: { not: 'DONE' } } },
+      orderBy: { updatedAt: 'desc' },
+      take: limit,
+      select,
+    }),
+    prisma.issue.count({ where: { ...where, assigneeId: actor.id, status: { category: { not: 'DONE' } } } }),
+    prisma.issue.findMany({ where, orderBy: { createdAt: 'desc' }, take: limit, select }),
+  ])
+  const shape = (i: (typeof latest)[number]) => ({
+    code: `${i.project.key}-${i.number}`,
+    href: `/p/${i.project.key}/${i.number}`,
+    title: i.title,
+    projectName: i.project.name,
+    status: i.status,
+    reporter: i.reporter,
+    createdAt: i.createdAt,
+  })
+  return { assigned: assigned.map(shape), assignedTotal, latest: latest.map(shape) }
 }

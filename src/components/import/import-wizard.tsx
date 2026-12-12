@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { CheckCircle2Icon, FileSpreadsheetIcon, Loader2Icon } from 'lucide-react'
+import { CheckCircle2Icon, CheckIcon, FileSpreadsheetIcon, Loader2Icon } from 'lucide-react'
 import { ColorBadge } from '@/components/common/color-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -232,16 +232,29 @@ export function ImportWizard({
 
   return (
     <div className="grid gap-4">
-      <ol className="flex flex-wrap gap-2 text-sm" aria-label={t('title')}>
-        {steps.map((s, i) => (
-          <li
-            key={s}
-            aria-current={step === i + 1 ? 'step' : undefined}
-            className={cn('flex items-center gap-2 rounded-full border px-3 py-1', step === i + 1 ? 'border-primary bg-primary text-primary-foreground' : step > i + 1 ? 'text-foreground' : 'text-muted-foreground')}
-          >
-            <span className="font-mono text-xs">{i + 1}</span> {s}
-          </li>
-        ))}
+      {/* D56: stepper — số tròn + đường nối; đã xong ✓ xanh, đang làm nền cam */}
+      <ol className="flex items-center gap-2 overflow-x-auto text-[13px]" aria-label={t('title')}>
+        {steps.map((s, i) => {
+          const n = i + 1
+          const done = step > n
+          const current = step === n
+          return (
+            <li key={s} aria-current={current ? 'step' : undefined} className="flex shrink-0 items-center gap-2">
+              {i > 0 && <span aria-hidden className={cn('h-px w-6 sm:w-10', done || current ? 'bg-primary/60' : 'bg-border')} />}
+              <span
+                className={cn(
+                  'flex size-6 items-center justify-center rounded-full border text-xs font-medium tabular-nums',
+                  current && 'border-primary bg-primary text-primary-foreground',
+                  done && 'border-success bg-success/15 text-success',
+                  !current && !done && 'text-muted-foreground',
+                )}
+              >
+                {done ? <CheckIcon className="size-3.5" aria-hidden /> : n}
+              </span>
+              <span className={cn('whitespace-nowrap', current ? 'font-medium text-foreground' : 'text-muted-foreground')}>{s}</span>
+            </li>
+          )
+        })}
       </ol>
 
       {step === 1 && (

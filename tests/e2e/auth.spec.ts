@@ -20,7 +20,7 @@ test('đăng ký → đăng xuất → đăng nhập lại', async ({ page }) =>
   await page.getByRole('button', { name: 'Đăng ký' }).click()
 
   await expect(page).toHaveURL('/')
-  await expect(page.getByText('Xin chào, Người Kiểm Thử')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Xin chào, Người Kiểm Thử' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Tài khoản' }).click()
   await page.getByRole('menuitem', { name: 'Đăng xuất' }).click()
@@ -37,7 +37,7 @@ test('đăng ký → đăng xuất → đăng nhập lại', async ({ page }) =>
   await page.getByLabel('Mật khẩu').fill('matkhau123')
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await expect(page).toHaveURL('/')
-  await expect(page.getByText('Xin chào, Người Kiểm Thử')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Xin chào, Người Kiểm Thử' })).toBeVisible()
 })
 
 test('user bị xoá khi JWT còn hạn → về /login, không lặp redirect', async ({ page }) => {
@@ -68,5 +68,5 @@ test('đăng nhập user demo bằng tiếng Anh (cookie NEXT_LOCALE=en)', async
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).toHaveURL('/')
   // User demo có locale 'vi' lưu trong DB → ưu tiên hơn cookie (D21)
-  await expect(page.getByRole('heading', { name: 'Dự án', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Xin chào, / })).toBeVisible()
 })

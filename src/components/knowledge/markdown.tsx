@@ -48,7 +48,7 @@ function InlineNodes({ nodes }: { nodes: Inline[] }) {
             )
           case 'bug':
             return (
-              <Link key={i} href={`/p/${n.key}/${n.number}`} className="font-mono text-primary underline underline-offset-2">
+              <Link key={i} href={`/p/${n.key}/${n.number}`} className="inline-flex items-center rounded border bg-muted px-1.5 font-mono text-[0.8em] leading-6 text-primary hover:border-primary/40">
                 {n.v}
               </Link>
             )
@@ -61,7 +61,7 @@ function InlineNodes({ nodes }: { nodes: Inline[] }) {
 export function Markdown({ source, projectKey }: { source: string; projectKey: string }) {
   const blocks = parseMarkdown(source, projectKey)
   return (
-    <div className="grid gap-3 text-sm leading-relaxed break-words" data-testid="post-body">
+    <div className="grid gap-4 text-[15px] leading-7 break-words" data-testid="post-body">
       {blocks.map((b, i) =>
         b.t === 'p' ? (
           <p key={i}>

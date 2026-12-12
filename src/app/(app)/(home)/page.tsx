@@ -1,29 +1,37 @@
 import Link from 'next/link'
 import { getFormatter, getTranslations } from 'next-intl/server'
-import { ArchiveIcon, FileUpIcon, FolderOpenIcon, PlusIcon, SettingsIcon } from 'lucide-react'
+import { FileUpIcon, FolderOpenIcon, PlusIcon } from 'lucide-react'
+import { ColorBadge } from '@/components/common/color-badge'
+import { MemberAvatar } from '@/components/common/member-avatar'
+import { ProjectTable } from '@/components/home/project-table'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { countMyClaimedInvites } from '@/lib/services/invites'
-import { listProjectsWithStats } from '@/lib/services/projects'
+import { homeFeed, listProjectsWithStats } from '@/lib/services/projects'
 import { requireUser } from '@/lib/session'
 
-type ProjectRow = Awaited<ReturnType<typeof listProjectsWithStats>>[number]
-
-// Danh sách dự án (SPEC §5): thẻ dự án (tên, key, số bug đang mở, cập nhật gần nhất), nút Tạo dự án.
+// Trang chủ (SPEC §5, D56): bảng dự án (tìm / lọc vai trò / sắp xếp) + cột phải "Giao cho tôi" và "Bug mới nhất".
 export default async function HomePage() {
   const user = await requireUser()
-  const [projects, claimed] = await Promise.all([listProjectsWithStats(user), countMyClaimedInvites(user.id)])
+  const [projects, claimed, feed] = await Promise.all([listProjectsWithStats(user), countMyClaimedInvites(user.id), homeFeed(user)])
   const t = await getTranslations('home')
+  const format = await getFormatter()
   const active = projects.filter((p) => !p.archivedAt)
-  const archived = projects.filter((p) => p.archivedAt)
+  const withMine = active.filter((p) => p.mineCount > 0).length
+  const rows = projects.map((p) => ({ ...p, archivedAt: p.archivedAt?.toISOString() ?? null, updatedAt: p.updatedAt.toISOString() }))
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-6">
+    <div className="mx-auto grid w-full max-w-[1400px] gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('greeting', { name: user.name })}</p>
+        <div className="grid gap-0.5">
+          <h1 className="text-2xl font-semibold tracking-tight">{t('greeting', { name: user.name })}</h1>
+          <p className="text-sm text-muted-foreground">
+            {t.rich('greetingAssigned', {
+              count: feed.assignedTotal,
+              projects: withMine,
+              b: (chunks) => <b className="font-semibold text-foreground">{chunks}</b>,
+            })}
+          </p>
         </div>
         {active.length > 0 && (
           <Button asChild>
@@ -40,7 +48,7 @@ export default async function HomePage() {
         </Alert>
       )}
 
-      {active.length === 0 ? (
+      {active.length === 0 && projects.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-16 text-center">
           <FolderOpenIcon className="size-10 text-muted-foreground" />
           <h2 className="font-medium">{t('emptyTitle')}</h2>
@@ -60,65 +68,61 @@ export default async function HomePage() {
           </div>
         </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {active.map((p) => (
-            <ProjectCard key={p.id} p={p} />
-          ))}
-        </ul>
-      )}
-
-      {archived.length > 0 && (
-        <section className="grid gap-3">
-          <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <ArchiveIcon className="size-4" /> {t('archivedSection')}
-          </h2>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {archived.map((p) => (
-              <ProjectCard key={p.id} p={p} />
-            ))}
-          </ul>
-        </section>
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <ProjectTable projects={rows} />
+          <aside className="grid content-start gap-4">
+            <FeedCard title={t('assignedTitle')} count={feed.assignedTotal} empty={t('assignedEmpty')}>
+              {feed.assigned.map((i) => (
+                <li key={i.code}>
+                  <Link href={i.href} className="flex items-start gap-2.5 px-4 py-2.5 text-[13px] hover:bg-muted">
+                    <span className="mt-0.5 w-16 shrink-0 truncate font-mono text-[11px] text-muted-foreground">{i.code}</span>
+                    <span className="line-clamp-2 min-w-0 flex-1">{i.title}</span>
+                    <ColorBadge color={i.status.color} className="shrink-0">
+                      {i.status.name}
+                    </ColorBadge>
+                  </Link>
+                </li>
+              ))}
+            </FeedCard>
+            <FeedCard title={t('latestTitle')} hint={t('latestHint')} empty={t('latestEmpty')}>
+              {feed.latest.map((i) => (
+                <li key={i.code}>
+                  <Link href={i.href} className="flex items-center gap-2.5 px-4 py-2 text-[13px] hover:bg-muted" title={`${i.code} · ${i.projectName}`}>
+                    <MemberAvatar id={i.reporter.id} name={i.reporter.name} image={i.reporter.image} />
+                    <span className="min-w-0 flex-1 truncate">{i.title}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{format.dateTime(i.createdAt, { day: '2-digit', month: '2-digit' })}</span>
+                  </Link>
+                </li>
+              ))}
+            </FeedCard>
+          </aside>
+        </div>
       )}
     </div>
   )
 }
 
-async function ProjectCard({ p }: { p: ProjectRow }) {
-  const t = await getTranslations('home')
-  const format = await getFormatter()
+async function FeedCard({
+  title,
+  count,
+  hint,
+  empty,
+  children,
+}: {
+  title: string
+  count?: number
+  hint?: string
+  empty: string
+  children: React.ReactNode[]
+}) {
   return (
-    <li>
-      <Link
-        href={`/p/${p.key}`}
-        className="flex h-full flex-col gap-2 rounded-lg border bg-card p-4 transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="line-clamp-2 font-medium break-words" title={p.name}>
-              {p.name}
-            </div>
-            <div className="font-mono text-xs text-muted-foreground">{p.key}</div>
-          </div>
-          <div className="flex shrink-0 gap-1">
-            {p.archivedAt && <Badge variant="secondary">{t('archived')}</Badge>}
-            {p.role === 'OWNER' && <Badge variant="outline">{t('roleOwner')}</Badge>}
-          </div>
-        </div>
-        {p.description && <p className="line-clamp-2 text-sm text-muted-foreground">{p.description}</p>}
-        <div className="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{t('openCount', { count: p.openCount })}</span>
-          <span>{t('updated', { time: format.relativeTime(p.updatedAt) })}</span>
-        </div>
-      </Link>
-      {/* D10: Owner bỏ lưu trữ ở trang Chung — dự án archive không có trong sidebar nên cần lối vào ở đây */}
-      {p.archivedAt && p.role === 'OWNER' && (
-        <Link
-          href={`/p/${p.key}/settings/general`}
-          className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
-        >
-          <SettingsIcon className="size-3" /> {t('manageArchived')}
-        </Link>
-      )}
-    </li>
+    <section className="overflow-hidden rounded-lg border bg-card" aria-label={title}>
+      <h2 className="flex items-baseline gap-2 border-b px-4 py-3 text-sm font-semibold">
+        {title}
+        {count !== undefined && <span className="text-xs font-normal text-muted-foreground tabular-nums">{count}</span>}
+        {hint && <span className="text-xs font-normal text-muted-foreground">{hint}</span>}
+      </h2>
+      {children.length ? <ul className="py-1">{children}</ul> : <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">{empty}</p>}
+    </section>
   )
 }

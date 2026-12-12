@@ -3,11 +3,12 @@
 import { useRouter, usePathname } from 'next/navigation'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useState } from 'react'
-import { BellIcon, CheckCheckIcon } from 'lucide-react'
+import { BellIcon, CheckCheckIcon, AtSignIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { api } from '@/lib/client/api'
 import { cn } from '@/lib/utils'
+import { MemberAvatar } from '@/components/common/member-avatar'
 
 type Item = {
   id: string
@@ -32,6 +33,7 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false)
   const [data, setData] = useState<{ unread: number; items: Item[] } | null>(null)
   const [error, setError] = useState(false)
+  const [tab, setTab] = useState<'all' | 'unread'>('all')
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -55,6 +57,7 @@ export function NotificationBell() {
   }, [load, pathname])
 
   const unread = data?.unread ?? 0
+  const shown = (data?.items ?? []).filter((n) => tab === 'all' || !n.read)
 
   async function openItem(n: Item) {
     setOpen(false)
@@ -84,7 +87,7 @@ export function NotificationBell() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] p-0">
+      <PopoverContent align="end" className="w-[min(360px,calc(100vw-1rem))] p-0">
         <div className="flex items-center justify-between border-b px-3 py-2">
           <span className="text-sm font-medium">{t('title')}</span>
           {unread > 0 && (
@@ -100,24 +103,49 @@ export function NotificationBell() {
             </Button>
           )}
         </div>
-        <div className="max-h-[60vh] overflow-y-auto">
+        <div role="tablist" aria-label={t('title')} className="flex gap-1 border-b px-2 py-1.5">
+          {(['all', 'unread'] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+              className={cn(
+                'h-7 rounded-md px-2.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
+                tab === k && 'bg-muted font-medium text-foreground',
+              )}
+            >
+              {k === 'all' ? t('tabAll') : t('tabUnread', { count: unread })}
+            </button>
+          ))}
+        </div>
+        <div className="max-h-[60vh] overflow-y-auto overscroll-contain">
           {error && !data ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t('error')}</p>
           ) : !data ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t('loading')}</p>
-          ) : data.items.length === 0 ? (
-            <p className="px-3 py-8 text-center text-sm text-muted-foreground">{t('empty')}</p>
+          ) : shown.length === 0 ? (
+            <div className="grid justify-items-center gap-2 px-6 py-8 text-center text-sm text-muted-foreground">
+              <span className="flex size-10 items-center justify-center rounded-full bg-muted">
+                <AtSignIcon className="size-5" aria-hidden />
+              </span>
+              {tab === 'unread' && data.items.length ? t('emptyUnread') : t('empty')}
+            </div>
           ) : (
             <ul className="grid">
-              {data.items.map((n) => (
+              {shown.map((n) => (
                 <li key={n.id}>
                   <button
                     type="button"
                     onClick={() => void openItem(n)}
-                    className={cn('flex w-full gap-2 border-b px-3 py-2.5 text-left text-sm last:border-0 hover:bg-accent', !n.read && 'bg-primary/5')}
+                    className={cn(
+                      'flex w-full gap-2.5 border-b px-3 py-2.5 text-left text-[13px] last:border-0 hover:bg-muted',
+                      !n.read && 'bg-primary/6 dark:bg-primary/10',
+                    )}
                   >
-                    <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-primary')} aria-hidden />
-                    <span className="grid min-w-0 gap-0.5">
+                    <MemberAvatar id={n.actor.name ?? n.id} name={n.actor.name ?? '?'} className="mt-0.5 size-7 text-[11px]" />
+                    <span className="grid min-w-0 flex-1 gap-0.5">
                       <span className="break-words">
                         {t(n.target === 'issue' ? (n.inComment ? 'mentionIssueComment' : 'mentionIssue') : n.inComment ? 'mentionComment' : 'mentionPost', {
                           name: n.actor.name ?? '—',
@@ -128,6 +156,7 @@ export function NotificationBell() {
                         {n.project.name} · {format.relativeTime(new Date(n.createdAt))}
                       </span>
                     </span>
+                    <span className={cn('mt-2 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-primary')} aria-hidden />
                   </button>
                 </li>
               ))}

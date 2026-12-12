@@ -1,11 +1,12 @@
 'use client'
 
+import { MemberAvatar } from '@/components/common/member-avatar'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { ArrowLeftIcon, PencilIcon, PinIcon, PinOffIcon, Trash2Icon } from 'lucide-react'
+import { ArrowLeftIcon, PencilIcon, PinIcon, PinOffIcon, Trash2Icon, AtSignIcon } from 'lucide-react'
 import { Confirm } from '@/components/common/confirm'
 import { Button } from '@/components/ui/button'
 import { MentionMembersProvider, MentionTextarea, useMentionMembers, withMentions } from './mention-textarea'
@@ -71,7 +72,7 @@ export function PostDetail({
 
   return (
     <MentionMembersProvider projectKey={projectKey}>
-      <div className="mx-auto grid w-full max-w-3xl gap-6">
+      <div className="mx-auto grid w-full max-w-[760px] gap-6">
         <div className="grid gap-3">
           <Link
             href={`/p/${projectKey}/knowledge`}
@@ -89,14 +90,15 @@ export function PostDetail({
             {!readOnly && (
               <div className="ml-auto flex flex-wrap gap-1">
                 {post.can.pin && (
-                  <Button size="sm" variant="outline" onClick={() => void togglePin()}>
-                    {post.pinnedAt ? <PinOffIcon /> : <PinIcon />} {post.pinnedAt ? t('unpin') : t('pin')}
+                  <Button size="sm" variant="ghost" onClick={() => void togglePin()} aria-label={post.pinnedAt ? t('unpin') : t('pin')}>
+                    {post.pinnedAt ? <PinOffIcon /> : <PinIcon />}{' '}
+                    <span className="sr-only sm:not-sr-only">{post.pinnedAt ? t('unpin') : t('pin')}</span>
                   </Button>
                 )}
                 {post.can.edit && (
-                  <Button size="sm" variant="outline" asChild>
-                    <Link href={`/p/${projectKey}/knowledge/${post.id}/edit`}>
-                      <PencilIcon /> {t('edit')}
+                  <Button size="sm" variant="ghost" asChild>
+                    <Link href={`/p/${projectKey}/knowledge/${post.id}/edit`} aria-label={t('edit')}>
+                      <PencilIcon /> <span className="sr-only sm:not-sr-only">{t('edit')}</span>
                     </Link>
                   </Button>
                 )}
@@ -116,8 +118,8 @@ export function PostDetail({
                       }
                     }}
                     trigger={
-                      <Button size="sm" variant="outline" aria-label={t('delete')}>
-                        <Trash2Icon /> {tAll('common.delete')}
+                      <Button size="sm" variant="ghost" aria-label={t('delete')} className="text-destructive hover:bg-destructive/10 hover:text-destructive">
+                        <Trash2Icon /> <span className="sr-only sm:not-sr-only">{tAll('common.delete')}</span>
                       </Button>
                     }
                   />
@@ -125,7 +127,7 @@ export function PostDetail({
               </div>
             )}
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight break-words">{post.title}</h1>
+          <h1 className="text-2xl leading-tight font-semibold tracking-tight text-pretty break-words">{post.title}</h1>
           <p className="text-xs text-muted-foreground">
             {t('byline', {
               name: post.author.name ?? '—',
@@ -251,8 +253,10 @@ function PostComments({
                 key={c.id}
                 id={`c-${c.id}`}
                 data-focused={focused === c.id || undefined}
-                className="grid scroll-mt-20 gap-1 rounded-lg border bg-card p-3 data-[focused]:ring-2 data-[focused]:ring-primary"
+                className="flex scroll-mt-20 gap-3 rounded-lg p-2 data-[focused]:bg-accent data-[focused]:ring-2 data-[focused]:ring-primary"
               >
+                <MemberAvatar id={c.author.id} name={c.author.name ?? '?'} className="mt-0.5 size-7 text-[11px]" />
+                <div className="grid min-w-0 flex-1 gap-1">
                 <div className="flex items-center gap-2 text-sm">
                   <span className="font-medium">{c.author.name}</span>
                   <span className="text-xs text-muted-foreground">
@@ -328,18 +332,20 @@ function PostComments({
                 ) : (
                   <p className="text-sm break-words whitespace-pre-wrap">{withMentions(c.body, members)}</p>
                 )}
+                </div>
               </li>
             )
           })}
         </ul>
       )}
       {!readOnly && (
-        <div className="grid gap-2">
+        <div className="grid rounded-lg border bg-card transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
           <MentionTextarea
             value={body}
             rows={3}
             placeholder={t('commentPlaceholder')}
             aria-label={tK('comments', { count: comments.length })}
+            className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
             onChange={setBody}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -348,8 +354,12 @@ function PostComments({
               }
             }}
           />
-          <div>
-            <Button size="sm" disabled={busy || !body.trim()} onClick={() => void send()}>
+          <div className="flex items-center gap-2 border-t px-2 py-1.5">
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="@" onClick={() => setBody((b) => (b && !/\s$/.test(b) ? `${b} @` : `${b}@`))}>
+              <AtSignIcon />
+            </Button>
+            <span className="text-xs text-muted-foreground coarse:hidden">{t('sendHint')}</span>
+            <Button className="ml-auto" size="sm" disabled={busy || !body.trim()} onClick={() => void send()}>
               {t('send')}
             </Button>
           </div>

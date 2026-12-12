@@ -47,7 +47,10 @@
     "invalidCredentials": "Incorrect email or password",
     "oauthError": "Could not sign in with Google. Please try again.",
     "accessDenied": "This Google account has no verified email or is not allowed to sign in.",
-    "tooManyAttempts": "Too many attempts. Please wait 15 minutes and try again."
+    "tooManyAttempts": "Too many attempts. Please wait 15 minutes and try again.",
+    "heroTitle": "Log bugs fast, keep the whole team in sync",
+    "heroSubtitle": "A bug template per project, paste screenshots with Ctrl+V, accent-insensitive search, import from your Excel / Word files.",
+    "heroSample": "Sample bug table"
   },
   "nav": {
     "projects": "Projects",
@@ -94,7 +97,28 @@
     "roleOwner": "Owner",
     "awaitingApproval": "{count, plural, one {You have # invitation waiting for owner approval.} other {You have # invitations waiting for owner approval.}}",
     "createAndImport": "Create project & import Excel",
-    "manageArchived": "Unarchive / settings"
+    "manageArchived": "Unarchive / settings",
+    "greetingAssigned": "{count, plural, =0 {No bugs are assigned to you.} one {You have <b>#</b> bug assigned across {projects} projects.} other {You have <b>#</b> bugs assigned across {projects} projects.}}",
+    "findProject": "Find a project by name or key…",
+    "filterAll": "All",
+    "filterOwner": "Owner",
+    "filterMember": "Member",
+    "sortUpdated": "Recently updated",
+    "sortOpen": "Most open bugs",
+    "sortName": "Name A–Z",
+    "sortLabel": "Sort",
+    "colProject": "Project",
+    "colRole": "Role",
+    "colOpen": "Open",
+    "colMine": "Assigned to me",
+    "colUpdated": "Updated",
+    "roleMember": "Member",
+    "assignedTitle": "Assigned to me",
+    "assignedEmpty": "Nothing is assigned to you",
+    "latestTitle": "Latest bugs",
+    "latestHint": "in your projects",
+    "latestEmpty": "No bugs yet",
+    "noProjectMatch": "No project matches"
   },
   "projects": {
     "newTitle": "New project",
@@ -339,20 +363,20 @@
     "similarHint": "Open to check before saving. You can still save if this is a different bug.",
     "annotate": "Annotate {name}",
     "annotateSaved": "Annotated image saved",
-    "properties": "Properties",
     "githubCard": "Linked GitHub issue",
     "sendHint": "Ctrl Enter to send",
-    "addImage": "Add image / paste Ctrl+V",
+    "expectedLabel": "Expected",
     "actualLabel": "Actual",
     "zoomImage": "Zoom {name}",
-    "expectedLabel": "Expected",
-    "newSubtitle": "Ctrl Enter to save · Ctrl V to paste images",
+    "addImage": "Add image / paste Ctrl+V",
+    "properties": "Properties",
     "titlePlaceholder": "Short: what is wrong, where — e.g. \"Sign-up button text overflows on iPhone SE\"",
     "requiredNote": "Fields marked * are required",
+    "saveBug": "Save bug",
+    "githubHint": "Open an issue in {repo} and link it to this bug",
     "fixErrors": "{count, plural, one {# field needs fixing} other {# fields need fixing}}",
     "viewSimilar": "View",
-    "githubHint": "Open an issue in {repo} and link it to this bug",
-    "saveBug": "Save bug"
+    "newSubtitle": "Ctrl Enter to save · Ctrl V to paste images"
   },
   "activity": {
     "CREATED": "{actor} created the bug",
@@ -434,7 +458,10 @@
     "empty": "No bugs found",
     "hint": "Type keywords with or without accents, or a bug ID like OVF-12",
     "searching": "Searching…",
-    "postsGroup": "Knowledge · {project}"
+    "postsGroup": "Knowledge · {project}",
+    "kbdNavigate": "navigate",
+    "kbdOpen": "open",
+    "kbdClose": "close"
   },
   "export": {
     "colId": "ID",
@@ -652,7 +679,8 @@
     "preview": "Preview",
     "mentionList": "Member suggestions",
     "mentionAll": "Notify every project member",
-    "mentionHint": "Type @ to tag the people involved (or @all) — they will be notified"
+    "mentionHint": "Type @ to tag the people involved (or @all) — they will be notified",
+    "otherPosts": "Other posts"
   },
   "notifications": {
     "title": "Notifications",
@@ -665,6 +693,9 @@
     "mentionPost": "{name} mentioned you in “{title}”",
     "mentionComment": "{name} mentioned you in a comment on “{title}”",
     "mentionIssueComment": "{name} mentioned you in a comment on {title}",
-    "mentionIssue": "{name} mentioned you on {title}"
+    "mentionIssue": "{name} mentioned you on {title}",
+    "tabAll": "All",
+    "tabUnread": "Unread · {count}",
+    "emptyUnread": "You are all caught up"
   }
 }

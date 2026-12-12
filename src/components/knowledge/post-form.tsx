@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { api, ApiError, errorMessage } from '@/lib/client/api'
 import { POST_TYPES, type PostTypeValue } from '@/lib/validators/posts'
 import { cn } from '@/lib/utils'
+import { POST_TYPE_COLOR } from './post-type-badge'
 import { Markdown } from './markdown'
 import { MentionMembersProvider, MentionTextarea } from './mention-textarea'
 
@@ -98,19 +99,22 @@ export function PostForm({ projectKey, initial }: { projectKey: string; initial?
       >
         <div className="grid gap-2">
           <Label>{t('type')}</Label>
-          <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t('type')}>
+          <div className="flex w-fit items-center rounded-md border bg-muted/60 p-0.5" role="radiogroup" aria-label={t('type')}>
             {POST_TYPES.map((ty) => (
-              <Button
+              <button
                 key={ty}
                 type="button"
-                size="sm"
                 role="radio"
                 aria-checked={type === ty}
-                variant={type === ty ? 'default' : 'outline'}
                 onClick={() => setType(ty)}
+                className={cn(
+                  'flex h-7 items-center gap-1.5 rounded-[5px] px-3 text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
+                  type === ty && 'bg-background font-medium text-foreground shadow-sm dark:bg-input/60',
+                )}
               >
+                <span aria-hidden className="size-2 rounded-full" style={{ background: POST_TYPE_COLOR[ty] }} />
                 {t(`type${ty}`)}
-              </Button>
+              </button>
             ))}
           </div>
         </div>
@@ -121,6 +125,7 @@ export function PostForm({ projectKey, initial }: { projectKey: string; initial?
             value={title}
             maxLength={200}
             autoFocus
+            className="h-11 text-lg font-medium md:text-lg"
             aria-invalid={!!errors.title}
             onChange={(e) => {
               setTitle(e.target.value)

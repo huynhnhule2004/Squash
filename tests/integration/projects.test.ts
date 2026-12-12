@@ -75,6 +75,7 @@ describe('quyền thành viên', () => {
     await expect(projects.getProject(second, 'OVF')).resolves.toMatchObject({ key: 'OVF', role: 'MEMBER' })
 
     expect(await projects.listProjectsWithStats(third)).toEqual([])
+    expect(await projects.homeFeed(third)).toEqual({ assigned: [], assignedTotal: 0, latest: [] })
     await expect(projects.getProject(third, 'OVF')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(fields.getTemplate(third, 'OVF')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(members.listMembers(third, 'OVF')).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -285,5 +286,28 @@ describe('template JSON (D12)', () => {
     expect(r.addedFields).toContain('priority')
     expect(r.addedStatuses).toEqual(["Won't fix"])
     await expect(templates.importTemplate(owner, 'DST', { foo: 1 }, 'vi')).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+})
+
+describe('D56 trang chủ', () => {
+  it('homeFeed + mineCount: chỉ bug ở dự án mình là thành viên; "giao cho tôi" bỏ bug đã xong', async () => {
+    const me = await makeUser()
+    const other = await makeUser()
+    const mine = await makeProject(me, { key: 'MIN', template: 'blank' })
+    await makeProject(other, { key: 'OTH', template: 'blank' })
+    const a = await issues.createIssue(me, 'MIN', { title: 'Bug giao cho tôi', assigneeId: me.id, values: {} })
+    await issues.createIssue(me, 'MIN', { title: 'Bug chưa giao', values: {} })
+    await issues.createIssue(other, 'OTH', { title: 'Bug dự án khác', assigneeId: other.id, values: {} })
+
+    const feed = await projects.homeFeed(me)
+    expect(feed.assignedTotal).toBe(1)
+    expect(feed.assigned.map((i) => i.code)).toEqual([`MIN-${a.number}`])
+    expect(feed.latest.map((i) => i.title).sort()).toEqual(['Bug chưa giao', 'Bug giao cho tôi'])
+    expect((await projects.listProjectsWithStats(me))[0]).toMatchObject({ key: 'MIN', openCount: 2, mineCount: 1 })
+
+    const done = await prisma.status.findFirstOrThrow({ where: { projectId: mine.id, category: 'DONE' } })
+    await issues.updateIssue(me, 'MIN', a.number, { statusId: done.id })
+    expect((await projects.homeFeed(me)).assignedTotal).toBe(0)
+    expect((await projects.listProjectsWithStats(me))[0]).toMatchObject({ mineCount: 0 })
   })
 })

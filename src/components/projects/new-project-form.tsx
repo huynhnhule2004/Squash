@@ -76,7 +76,7 @@ export function NewProjectForm({
 
   return (
     <form onSubmit={onSubmit} className="grid gap-6" noValidate>
-      <div className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-[1fr_10rem]">
+      <div className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-[1fr_10rem] sm:p-5">
         <div className="grid gap-1.5">
           <Label htmlFor="name">{t('name')}</Label>
           <Input
@@ -201,10 +201,19 @@ function TemplateCard({
         }
       }}
       className={cn(
-        'cursor-pointer rounded-lg border bg-card p-3 text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-        selected && 'border-primary ring-1 ring-primary',
+        'relative cursor-pointer rounded-lg border bg-card p-3 pr-9 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        selected && 'border-primary bg-primary/6 ring-1 ring-primary hover:bg-primary/8 dark:bg-primary/10',
       )}
     >
+      <span
+        aria-hidden
+        className={cn(
+          'absolute top-3 right-3 flex size-4 items-center justify-center rounded-full border',
+          selected ? 'border-primary bg-primary' : 'border-input',
+        )}
+      >
+        {selected && <span className="size-1.5 rounded-full bg-primary-foreground" />}
+      </span>
       <div className="font-medium">{title}</div>
       <div className="text-sm text-muted-foreground">{description}</div>
       {meta && <div className="mt-1 text-xs text-muted-foreground">{meta}</div>}

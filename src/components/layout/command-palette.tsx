@@ -164,17 +164,17 @@ export function CommandPalette() {
         <kbd className="ml-auto hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline coarse:hidden">{t('shortcut')}</kbd>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="overflow-hidden p-0 sm:max-w-2xl" showCloseButton={false}>
+        <DialogContent className="top-[max(0.5rem,env(safe-area-inset-top))] max-w-[calc(100%-1rem)] translate-y-0 overflow-hidden p-0 sm:top-[12vh] sm:max-w-[640px]" showCloseButton={false}>
           <DialogTitle className="sr-only">{t('open')}</DialogTitle>
           <DialogDescription className="sr-only">{t('hint')}</DialogDescription>
           <Command shouldFilter={false} value={selected} onValueChange={setSelected}>
         <CommandInput value={q} onValueChange={setQ} placeholder={t('placeholder')} />
-        <CommandList className="max-h-[60vh]">
+        <CommandList className="max-h-[min(60vh,480px)]">
           {q.trim() && !loading && hits.length === 0 && postHits.length === 0 && <CommandEmpty>{t('empty')}</CommandEmpty>}
           {!q.trim() && <div className="px-3 py-6 text-center text-sm text-muted-foreground">{t('hint')}</div>}
           {loading && hits.length === 0 && postHits.length === 0 && <div className="px-3 py-6 text-center text-sm text-muted-foreground">{t('searching')}</div>}
           {Object.entries(groups).map(([key, g]) => (
-            <CommandGroup key={key} heading={`${g.name} · ${key}`}>
+            <CommandGroup key={key} heading={`${g.name} · ${key} · ${g.items.length}`}>
               {g.items.map((h) => (
                 <CommandItem
                   key={h.code}
@@ -232,9 +232,25 @@ export function CommandPalette() {
               </CommandGroup>
             ))}
         </CommandList>
+          <div className="flex items-center gap-4 border-t px-3 py-2 text-[11px] text-muted-foreground coarse:hidden">
+            <span className="flex items-center gap-1">
+              <Kbd>↑</Kbd>
+              <Kbd>↓</Kbd> {t('kbdNavigate')}
+            </span>
+            <span className="flex items-center gap-1">
+              <Kbd>↵</Kbd> {t('kbdOpen')}
+            </span>
+            <span className="flex items-center gap-1">
+              <Kbd>Esc</Kbd> {t('kbdClose')}
+            </span>
+          </div>
           </Command>
         </DialogContent>
       </Dialog>
     </>
   )
+}
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border bg-muted px-1 font-mono text-[10px]">{children}</kbd>
 }

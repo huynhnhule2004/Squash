@@ -26,12 +26,12 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   const t = await getTranslations('auth')
 
   return (
-    <Card>
-      <CardHeader className="text-center">
-        <CardTitle className="text-xl">{t('loginTitle')}</CardTitle>
+    <Card className="border-0 bg-transparent shadow-none ring-0 sm:border sm:bg-card sm:shadow-sm sm:ring-1">
+      <CardHeader className="px-0 sm:px-6">
+        <CardTitle className="text-2xl font-semibold tracking-tight">{t('loginTitle')}</CardTitle>
         <CardDescription>{t('loginSubtitle')}</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-0 sm:px-6">
         <LoginForm
           callbackUrl={callbackUrl}
           googleEnabled={googleEnabled()}

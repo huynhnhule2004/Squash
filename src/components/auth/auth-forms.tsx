@@ -59,7 +59,7 @@ function GoogleButton({ callbackUrl }: { callbackUrl?: string }) {
       <Button
         type="button"
         variant="outline"
-        className="w-full"
+        className="h-10 w-full"
         disabled={pending}
         onClick={() => startTransition(() => googleSignInAction(callbackUrl))}
       >
@@ -68,7 +68,7 @@ function GoogleButton({ callbackUrl }: { callbackUrl?: string }) {
       </Button>
       <div className="relative my-1 text-center text-xs uppercase text-muted-foreground">
         <span className="absolute inset-x-0 top-1/2 border-t" />
-        <span className="relative bg-card px-2">{useTranslations('common')('or')}</span>
+        <span className="relative bg-background px-2 sm:bg-card">{useTranslations('common')('or')}</span>
       </div>
     </>
   )
@@ -111,7 +111,7 @@ export function LoginForm({
       {passwordEnabled && (
         <form onSubmit={onSubmit} className="grid gap-4" noValidate>
           <Field id="email" label={t('email')} error={errText(errors.email)}>
-            <Input
+            <Input className="h-10"
               id="email"
               type="email"
               autoComplete="email"
@@ -121,7 +121,7 @@ export function LoginForm({
             />
           </Field>
           <Field id="password" label={t('password')} error={errText(errors.password)}>
-            <Input
+            <Input className="h-10"
               id="password"
               type="password"
               autoComplete="current-password"
@@ -129,12 +129,12 @@ export function LoginForm({
               {...form.register('password')}
             />
           </Field>
-          <Button type="submit" className="w-full" disabled={pending}>
+          <Button type="submit" className="h-10 w-full" disabled={pending}>
             {t('loginButton')}
           </Button>
           <p className="text-center text-sm text-muted-foreground">
             {t('noAccount')}{' '}
-            <Link href="/register" className="font-medium text-foreground underline-offset-4 hover:underline">
+            <Link href="/register" className="font-medium text-primary underline-offset-4 hover:underline">
               {t('registerLink')}
             </Link>
           </p>
@@ -177,10 +177,10 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
       {googleEnabled && <GoogleButton />}
       <form onSubmit={onSubmit} className="grid gap-4" noValidate>
         <Field id="name" label={t('name')} error={errText(errors.name)}>
-          <Input id="name" autoComplete="name" autoFocus aria-invalid={!!errors.name} {...form.register('name')} />
+          <Input className="h-10" id="name" autoComplete="name" autoFocus aria-invalid={!!errors.name} {...form.register('name')} />
         </Field>
         <Field id="email" label={t('email')} error={errText(errors.email)}>
-          <Input
+          <Input className="h-10"
             id="email"
             type="email"
             autoComplete="email"
@@ -189,7 +189,7 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
           />
         </Field>
         <Field id="password" label={t('password')} hint={t('passwordHint')} error={errText(errors.password)}>
-          <Input
+          <Input className="h-10"
             id="password"
             type="password"
             autoComplete="new-password"
@@ -197,12 +197,12 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
             {...form.register('password')}
           />
         </Field>
-        <Button type="submit" className="w-full" disabled={pending}>
+        <Button type="submit" className="h-10 w-full" disabled={pending}>
           {t('registerButton')}
         </Button>
         <p className="text-center text-sm text-muted-foreground">
           {t('haveAccount')}{' '}
-          <Link href="/login" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link href="/login" className="font-medium text-primary underline-offset-4 hover:underline">
             {t('loginLink')}
           </Link>
         </p>

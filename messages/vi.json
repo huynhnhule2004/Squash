@@ -47,7 +47,10 @@
     "invalidCredentials": "Email hoặc mật khẩu không đúng",
     "oauthError": "Không đăng nhập được bằng Google. Vui lòng thử lại.",
     "accessDenied": "Tài khoản Google chưa xác minh email hoặc không được phép đăng nhập.",
-    "tooManyAttempts": "Bạn đã thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại."
+    "tooManyAttempts": "Bạn đã thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.",
+    "heroTitle": "Log bug nhanh, cả team cùng nắm",
+    "heroSubtitle": "Mỗi dự án một mẫu bug riêng, dán ảnh Ctrl+V, tìm không dấu, import từ Excel / Word đang dùng.",
+    "heroSample": "Bảng bug mẫu"
   },
   "nav": {
     "projects": "Dự án",
@@ -94,7 +97,28 @@
     "roleOwner": "Owner",
     "awaitingApproval": "{count, plural, other {Bạn có # lời mời đang chờ Owner duyệt.}}",
     "createAndImport": "Tạo dự án & import Excel",
-    "manageArchived": "Bỏ lưu trữ / cài đặt"
+    "manageArchived": "Bỏ lưu trữ / cài đặt",
+    "greetingAssigned": "{count, plural, =0 {Không có bug nào đang giao cho bạn.} other {Bạn có <b>#</b> bug đang được giao trong {projects} dự án.}}",
+    "findProject": "Tìm dự án theo tên hoặc mã…",
+    "filterAll": "Tất cả",
+    "filterOwner": "Owner",
+    "filterMember": "Member",
+    "sortUpdated": "Cập nhật gần nhất",
+    "sortOpen": "Nhiều bug mở",
+    "sortName": "Tên A–Z",
+    "sortLabel": "Sắp xếp",
+    "colProject": "Dự án",
+    "colRole": "Vai trò",
+    "colOpen": "Đang mở",
+    "colMine": "Giao cho tôi",
+    "colUpdated": "Cập nhật",
+    "roleMember": "Member",
+    "assignedTitle": "Giao cho tôi",
+    "assignedEmpty": "Không có bug nào đang giao cho bạn",
+    "latestTitle": "Bug mới nhất",
+    "latestHint": "trong dự án của bạn",
+    "latestEmpty": "Chưa có bug nào",
+    "noProjectMatch": "Không có dự án nào khớp"
   },
   "projects": {
     "newTitle": "Tạo dự án",
@@ -339,20 +363,20 @@
     "similarHint": "Mở để kiểm tra trước khi lưu. Vẫn lưu được nếu đây là bug khác.",
     "annotate": "Chú thích ảnh {name}",
     "annotateSaved": "Đã lưu ảnh chú thích",
-    "properties": "Thuộc tính",
     "githubCard": "Issue GitHub đã liên kết",
     "sendHint": "Ctrl Enter để gửi",
-    "addImage": "Thêm ảnh / dán Ctrl+V",
+    "expectedLabel": "Mong đợi",
     "actualLabel": "Thực tế",
     "zoomImage": "Phóng to {name}",
-    "expectedLabel": "Mong đợi",
-    "newSubtitle": "Ctrl Enter để lưu · Ctrl V để dán ảnh vào trường ảnh",
+    "addImage": "Thêm ảnh / dán Ctrl+V",
+    "properties": "Thuộc tính",
     "titlePlaceholder": "Ngắn gọn: cái gì sai, ở đâu — vd \"Nút Đăng ký tràn chữ trên iPhone SE\"",
     "requiredNote": "Các trường có * là bắt buộc",
+    "saveBug": "Lưu bug",
+    "githubHint": "Mở issue ở {repo} và liên kết với bug này",
     "fixErrors": "{count, plural, other {Còn # trường cần sửa}}",
     "viewSimilar": "Xem",
-    "githubHint": "Mở issue ở {repo} và liên kết với bug này",
-    "saveBug": "Lưu bug"
+    "newSubtitle": "Ctrl Enter để lưu · Ctrl V để dán ảnh vào trường ảnh"
   },
   "activity": {
     "CREATED": "{actor} đã tạo bug",
@@ -434,7 +458,10 @@
     "empty": "Không tìm thấy bug nào",
     "hint": "Gõ từ khoá có dấu hoặc không dấu, hoặc mã bug như OVF-12",
     "searching": "Đang tìm…",
-    "postsGroup": "Tri thức · {project}"
+    "postsGroup": "Tri thức · {project}",
+    "kbdNavigate": "di chuyển",
+    "kbdOpen": "mở",
+    "kbdClose": "đóng"
   },
   "export": {
     "colId": "ID",
@@ -652,7 +679,8 @@
     "preview": "Xem trước",
     "mentionList": "Gợi ý thành viên",
     "mentionAll": "Báo cho mọi thành viên dự án",
-    "mentionHint": "Gõ @ để tag người liên quan (hoặc @all) — họ sẽ nhận thông báo"
+    "mentionHint": "Gõ @ để tag người liên quan (hoặc @all) — họ sẽ nhận thông báo",
+    "otherPosts": "Bài khác"
   },
   "notifications": {
     "title": "Thông báo",
@@ -665,6 +693,9 @@
     "mentionPost": "{name} đã nhắc bạn trong bài “{title}”",
     "mentionComment": "{name} đã nhắc bạn trong bình luận ở bài “{title}”",
     "mentionIssueComment": "{name} đã nhắc bạn trong bình luận ở bug {title}",
-    "mentionIssue": "{name} đã nhắc bạn ở bug {title}"
+    "mentionIssue": "{name} đã nhắc bạn ở bug {title}",
+    "tabAll": "Tất cả",
+    "tabUnread": "Chưa đọc · {count}",
+    "emptyUnread": "Đã đọc hết thông báo"
   }
 }

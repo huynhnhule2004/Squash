@@ -316,7 +316,7 @@
     "clickToEdit": "Click to edit",
     "comments": "Comments",
     "noComments": "No comments yet.",
-    "commentPlaceholder": "Write a comment… (Ctrl+Enter to send)",
+    "commentPlaceholder": "Write a comment… type @ to mention",
     "send": "Send",
     "commentAdded": "Comment added",
     "commentDeleted": "Comment deleted",
@@ -338,7 +338,14 @@
     "similarTitle": "{count, plural, one {Possible duplicate of # existing bug} other {Possible duplicate of # existing bugs}}",
     "similarHint": "Open to check before saving. You can still save if this is a different bug.",
     "annotate": "Annotate {name}",
-    "annotateSaved": "Annotated image saved"
+    "annotateSaved": "Annotated image saved",
+    "properties": "Properties",
+    "githubCard": "Linked GitHub issue",
+    "sendHint": "Ctrl Enter to send",
+    "addImage": "Add image / paste Ctrl+V",
+    "actualLabel": "Actual",
+    "zoomImage": "Zoom {name}",
+    "expectedLabel": "Expected"
   },
   "activity": {
     "CREATED": "{actor} created the bug",

@@ -180,15 +180,16 @@ export function ImagesInput({
         />
       </div>
       {value.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label={t('attachments')}>
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2" aria-label={t('attachments')}>
           {value.map((fid) => {
             const f = files[fid]
             return (
-              <li key={fid} className="group relative">
+              <li key={fid} className="group relative grid gap-1">
                 <button
                   type="button"
                   onClick={() => f && setPreview(f)}
-                  className="block size-20 overflow-hidden rounded-md border bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  aria-label={f ? t('zoomImage', { name: f.fileName }) : undefined}
+                  className="block aspect-[16/10] w-full overflow-hidden rounded-md border bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   title={f?.fileName}
                 >
                   {f?.mimeType.startsWith('video/') ? (
@@ -200,15 +201,18 @@ export function ImagesInput({
                     <img src={f.url} alt={f.fileName} className="size-full object-cover" />
                   ) : null}
                 </button>
+                <span className="truncate text-xs text-muted-foreground" title={f?.fileName}>
+                  {f?.fileName}
+                </span>
                 {!disabled && f && f.mimeType.startsWith('image/') && projectKey && (
                   <button
                     type="button"
                     aria-label={t('annotate', { name: f.fileName })}
                     title={t('annotate', { name: f.fileName })}
                     onClick={() => setAnnotating(f)}
-                    className="absolute -bottom-1.5 -right-1.5 rounded-full border bg-background p-1 opacity-90 shadow-sm hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="absolute top-1.5 left-1.5 flex size-7 items-center justify-center rounded-md border bg-background/90 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 hover:bg-background focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none coarse:opacity-100 sm:opacity-0"
                   >
-                    <PencilIcon className="size-3" />
+                    <PencilIcon className="size-3.5" />
                   </button>
                 )}
                 {!disabled && (
@@ -216,9 +220,9 @@ export function ImagesInput({
                     type="button"
                     aria-label={t('removeFile')}
                     onClick={() => onChange(value.filter((x) => x !== fid))}
-                    className="absolute -top-1.5 -right-1.5 rounded-full border bg-background p-0.5 opacity-90 shadow-sm hover:opacity-100"
+                    className="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-md border bg-background/90 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 hover:bg-background hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none coarse:opacity-100 sm:opacity-0"
                   >
-                    <XIcon className="size-3" />
+                    <XIcon className="size-3.5" />
                   </button>
                 )}
               </li>

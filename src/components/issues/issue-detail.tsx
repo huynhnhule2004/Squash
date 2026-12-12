@@ -7,7 +7,22 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { CheckIcon, ExternalLinkIcon, CircleDotIcon, LinkIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react'
+import {
+  AtSignIcon,
+  CalendarIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  CircleCheckIcon,
+  CircleDotIcon,
+  CircleXIcon,
+  ClockIcon,
+  ExternalLinkIcon,
+  LinkIcon,
+  PencilIcon,
+  Trash2Icon,
+  UserIcon,
+  XIcon,
+} from 'lucide-react'
 import { Confirm } from '@/components/common/confirm'
 import { useErrorText } from '@/components/common/use-error-text'
 import { FieldDisplay } from '@/components/fields/field-display'
@@ -17,6 +32,10 @@ import { StatusSelect } from '@/components/fields/status-select'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { MemberAvatar } from '@/components/common/member-avatar'
+import { fieldDef } from '@/lib/fields/registry'
+import { cn } from '@/lib/utils'
 import { ApiError, api, errorMessage } from '@/lib/client/api'
 import { buildValuesSchema } from '@/lib/fields/build-schema'
 import type { FieldLike, MemberLike, StatusLike } from '@/lib/fields/types'
@@ -72,7 +91,9 @@ export function IssueDetail({
   const { project, issue } = data
   const readOnly = project.archived
   const base = `/api/projects/${project.key}/issues/${issue.number}`
-  const [files, setFiles] = useState<Record<string, UploadedFile>>(() => Object.fromEntries(data.attachments.map((a) => [a.id, a])))
+  const [files, setFiles] = useState<Record<string, UploadedFile>>(() =>
+    Object.fromEntries(data.attachments.map((a) => [a.id, a])),
+  )
 
   const refresh = () => {
     if (onChanged) onChanged()
@@ -105,27 +126,88 @@ export function IssueDetail({
   const activeFields = data.fields.filter((f) => !f.archivedAt)
   const archivedWithData = data.fields.filter((f) => f.archivedAt && issue.values[f.key] !== undefined)
 
+  // D56: trường SELECT đầu tiên tên Severity/Priority lên thanh thuộc tính; còn lại: ngắn → lưới 2 cột, dài (wide) → cả hàng
+  const barField = activeFields.find((f) => f.type === 'SELECT' && /severity|priority|mức độ|ưu tiên/i.test(f.label))
+  const bodyFields = activeFields.filter((f) => f !== barField)
+  const expected = bodyFields.find((f) => f.type === 'TEXTAREA' && /expect|mong đợi|kỳ vọng/i.test(f.label))
+  const actual = bodyFields.find((f) => f.type === 'TEXTAREA' && /actual|thực tế/i.test(f.label))
+  const pair = expected && actual ? [expected, actual] : []
+  const renderField = (f: (typeof activeFields)[number], tone?: 'ok' | 'bad') => (
+    <EditableField
+      key={f.id}
+      field={f}
+      value={issue.values[f.key]}
+      members={data.members}
+      files={files}
+      projectKey={project.key}
+      readOnly={readOnly}
+      tone={tone}
+      onFilesAdded={(added) => setFiles((p) => ({ ...p, ...Object.fromEntries(added.map((a) => [a.id, a])) }))}
+      onSave={(v) => patch({ values: { [f.key]: v } })}
+    />
+  )
+  // Gom liên tiếp các trường ngắn thành lưới 2 cột; Expected + Actual đặt cạnh nhau ở vị trí của trường đứng trước
+  const blocks: React.ReactNode[] = []
+  let shortRun: typeof activeFields = []
+  const flush = () => {
+    if (shortRun.length)
+      blocks.push(
+        <div key={`g-${shortRun[0].id}`} className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          {shortRun.map((f) => renderField(f))}
+        </div>,
+      )
+    shortRun = []
+  }
+  for (const f of bodyFields) {
+    if (pair.includes(f)) {
+      if (f === pair[0] || (pair[1] === f && !bodyFields.includes(pair[0]))) {
+        flush()
+        blocks.push(
+          <div key="pair" className="grid gap-3 md:grid-cols-2">
+            {renderField(pair[0], 'ok')}
+            {renderField(pair[1], 'bad')}
+          </div>,
+        )
+      }
+      continue
+    }
+    if (fieldDef(f.type).wide) {
+      flush()
+      blocks.push(renderField(f))
+    } else shortRun.push(f)
+  }
+  flush()
+
+  const canAssignMe =
+    !readOnly && issue.assigneeId !== data.currentUserId && data.members.some((m) => m.id === data.currentUserId)
+
   return (
-    <div className="grid gap-6">
-      <div className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+    <div className="grid gap-5">
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-muted-foreground">
           {!inPanel && (
-            <>
-              <Link href={`/p/${project.key}`} className="hover:text-foreground hover:underline">
+            <nav aria-label="breadcrumb" className="flex min-w-0 items-center gap-1.5">
+              <Link href={`/p/${project.key}`} className="truncate hover:text-foreground">
                 {project.name}
               </Link>
-              <span>/</span>
-            </>
+              <ChevronRightIcon className="size-3.5 shrink-0" aria-hidden />
+              <Link href={`/p/${project.key}`} className="shrink-0 hover:text-foreground">
+                {t('backToList')}
+              </Link>
+              <ChevronRightIcon className="size-3.5 shrink-0" aria-hidden />
+            </nav>
           )}
-          <span className="font-mono">{issue.code}</span>
+          <span className="font-mono text-xs font-medium text-foreground">{issue.code}</span>
           <div className="ml-auto flex gap-1">
             {inPanel && (
               <Button variant="ghost" size="sm" asChild>
-                <Link href={`/p/${project.key}/${issue.number}`}>{t('openFull')}</Link>
+                <Link href={`/p/${project.key}/${issue.number}`}>
+                  <ExternalLinkIcon /> {t('openFull')}
+                </Link>
               </Button>
             )}
             <Button variant="ghost" size="sm" onClick={copyLink}>
-              <LinkIcon /> {t('copyLink')}
+              <LinkIcon /> <span className={cn(inPanel && 'sr-only sm:not-sr-only')}>{t('copyLink')}</span>
             </Button>
             {data.canDelete && !readOnly && (
               <Confirm
@@ -146,35 +228,78 @@ export function IssueDetail({
                   }
                 }}
                 trigger={
-                  <Button variant="ghost" size="sm" aria-label={t('delete')}>
-                    <Trash2Icon /> <span className="sr-only sm:not-sr-only">{t('delete')}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('delete')}
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <Trash2Icon /> <span className="sr-only sm:not-sr-only">{tAll('common.delete')}</span>
                   </Button>
                 }
               />
             )}
           </div>
         </div>
-        <EditableTitle value={issue.title} readOnly={readOnly} onSave={(title) => patch({ title })} />
+        <EditableTitle value={issue.title} readOnly={readOnly} small={inPanel} onSave={(title) => patch({ title })} />
+
+        {/* Thanh thuộc tính */}
+        <div role="group" aria-label={t('properties')} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b pb-4">
+          <label className="flex items-center gap-2 text-[13px] whitespace-nowrap text-muted-foreground">
+            {t('status')}
+            <StatusSelect
+              statuses={data.statuses}
+              value={issue.statusId}
+              onChange={(statusId) => patch({ statusId })}
+              disabled={readOnly}
+              ariaLabel={t('status')}
+              className="w-auto min-w-32"
+            />
+          </label>
+          <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+            <span className="whitespace-nowrap">{t('assignee')}</span>
+            <MemberSelect
+              value={issue.assigneeId}
+              onChange={(v) => patch({ assigneeId: v ?? null })}
+              members={data.members}
+              disabled={readOnly}
+              placeholder={t('unassigned')}
+              ariaLabel={t('assignee')}
+              avatars
+              className="w-auto min-w-40 text-foreground sm:w-auto"
+            />
+            {canAssignMe && (
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto p-0 text-[13px]"
+                onClick={() => patch({ assigneeId: data.currentUserId })}
+              >
+                {t('assignToMe')}
+              </Button>
+            )}
+          </div>
+          {barField && (
+            <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+              <span>{barField.label}</span>
+              <BarSelect
+                field={barField}
+                value={issue.values[barField.key]}
+                readOnly={readOnly}
+                members={data.members}
+                onSave={(v) => patch({ values: { [barField.key]: v ?? null } })}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className={inPanel ? 'grid gap-6' : 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]'}>
-        <div className="grid content-start gap-4">
-          {activeFields.map((f) => (
-            <EditableField
-              key={f.id}
-              field={f}
-              value={issue.values[f.key]}
-              members={data.members}
-              files={files}
-              projectKey={project.key}
-              readOnly={readOnly}
-              onFilesAdded={(added) => setFiles((p) => ({ ...p, ...Object.fromEntries(added.map((a) => [a.id, a])) }))}
-              onSave={(v) => patch({ values: { [f.key]: v } })}
-            />
-          ))}
+      <div className={inPanel ? 'grid gap-6' : 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_272px]'}>
+        <div className="grid min-w-0 content-start gap-5">
+          {blocks}
           {archivedWithData.map((f) => (
             <div key={f.id} className="grid gap-1 opacity-70">
-              <div className="text-sm font-medium">
+              <div className="text-xs text-muted-foreground">
                 {f.label} <Badge variant="secondary">{t('archivedField')}</Badge>
               </div>
               <FieldDisplay field={f} value={issue.values[f.key]} members={data.members} files={files} />
@@ -182,63 +307,108 @@ export function IssueDetail({
           ))}
         </div>
 
-        <aside className={inPanel ? 'grid gap-3 rounded-lg border p-3' : 'grid content-start gap-3 rounded-lg border p-3 lg:sticky lg:top-4'}>
-          <SideRow label={t('status')}>
-            <StatusSelect
-              statuses={data.statuses}
-              value={issue.statusId}
-              onChange={(statusId) => patch({ statusId })}
-              disabled={readOnly}
-              ariaLabel={t('status')}
-            />
-          </SideRow>
-          <SideRow label={t('assignee')}>
-            <MemberSelect
-              value={issue.assigneeId}
-              onChange={(v) => patch({ assigneeId: v ?? null })}
-              members={data.members}
-              disabled={readOnly}
-              placeholder={t('unassigned')}
-              className="sm:w-full"
-            />
-            {!readOnly && issue.assigneeId !== data.currentUserId && data.members.some((m) => m.id === data.currentUserId) && (
-              <Button variant="link" size="sm" className="h-auto justify-self-start p-0" onClick={() => patch({ assigneeId: data.currentUserId })}>
-                {t('assignToMe')}
-              </Button>
-            )}
-          </SideRow>
+        <aside className={cn('grid content-start gap-3', !inPanel && 'lg:sticky lg:top-16 lg:self-start')}>
+          <dl className="grid rounded-lg border bg-card text-[13px]">
+            <MetaRow icon={<UserIcon />} label={t('reporter')}>
+              {data.reporter && (
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <MemberAvatar id={data.reporter.id} name={data.reporter.name} />
+                  <span className="truncate">{data.reporter.name}</span>
+                </span>
+              )}
+            </MetaRow>
+            <MetaRow icon={<CalendarIcon />} label={t('createdAt')}>
+              <span className="tabular-nums">{format.dateTime(new Date(issue.createdAt), 'dateTime')}</span>
+            </MetaRow>
+            <MetaRow icon={<ClockIcon />} label={t('updatedAt')}>
+              <span title={format.dateTime(new Date(issue.updatedAt), 'dateTime')}>
+                {format.relativeTime(new Date(issue.updatedAt))}
+              </span>
+            </MetaRow>
+          </dl>
           {(issue.githubIssueUrl || data.github.connected) && (
-            <SideRow label="GitHub">
+            <div className="grid gap-2 rounded-lg border bg-card p-3 text-[13px]">
+              <div className="text-xs text-muted-foreground">{t('githubCard')}</div>
               <GithubLink data={data} readOnly={readOnly} onChanged={refresh} />
-            </SideRow>
+            </div>
           )}
-          <SideRow label={t('reporter')}>
-            <span className="text-sm">{data.reporter?.name}</span>
-          </SideRow>
-          <SideRow label={t('createdAt')}>
-            <span className="text-sm">{format.dateTime(new Date(issue.createdAt), 'dateTime')}</span>
-          </SideRow>
-          <SideRow label={t('updatedAt')}>
-            <span className="text-sm">{format.relativeTime(new Date(issue.updatedAt))}</span>
-          </SideRow>
         </aside>
       </div>
 
       <MentionMembersProvider projectKey={data.project.key}>
-        <Comments data={data} readOnly={readOnly} onChanged={refresh} />
+        <Tabs defaultValue="comments" className="gap-3">
+          <TabsList variant="line" className="w-full justify-start border-b">
+            <TabsTrigger value="comments" className="flex-none">
+              {t('comments')} <span className="text-xs text-muted-foreground tabular-nums">{data.comments.length}</span>
+            </TabsTrigger>
+            <TabsTrigger value="history" className="flex-none">
+              {t('history')} <span className="text-xs text-muted-foreground tabular-nums">{data.activities.length}</span>
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="comments">
+            <Comments data={data} readOnly={readOnly} onChanged={refresh} />
+          </TabsContent>
+          <TabsContent value="history">
+            <ul className="relative grid gap-3 pl-4 before:absolute before:top-1 before:bottom-1 before:left-[3px] before:w-px before:bg-border">
+              {data.activities
+                .slice()
+                .reverse()
+                .map((a) => (
+                  <ActivityItem key={a.id} a={a} />
+                ))}
+            </ul>
+          </TabsContent>
+        </Tabs>
       </MentionMembersProvider>
+    </div>
+  )
+}
 
-      <section className="grid gap-2">
-        <h2 className="font-medium">{t('history')}</h2>
-        <ul className="grid gap-1.5">
-          {data.activities
-            .slice()
-            .reverse()
-            .map((a) => (
-              <ActivityItem key={a.id} a={a} />
-            ))}
-        </ul>
-      </section>
+function MetaRow({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 border-b px-3 py-2.5 last:border-b-0">
+      <dt className="flex w-24 shrink-0 items-center gap-2 text-muted-foreground [&_svg]:size-3.5">
+        {icon}
+        {label}
+      </dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  )
+}
+
+/** SELECT trên thanh thuộc tính (Severity / Priority) — lưu ngay khi đổi. */
+function BarSelect({
+  field,
+  value,
+  readOnly,
+  members,
+  onSave,
+}: {
+  field: FieldLike
+  value: unknown
+  readOnly: boolean
+  members: MemberLike[]
+  onSave: (v: unknown) => Promise<boolean>
+}) {
+  const [local, setLocal] = useState(value)
+  const [synced, setSynced] = useState(value)
+  if (synced !== value) {
+    setSynced(value)
+    setLocal(value)
+  }
+  if (readOnly) return <FieldDisplay field={field} value={value} members={members} />
+  return (
+    <div className="min-w-32 [&_button]:w-auto [&_button]:min-w-32">
+      <FieldInput
+        field={field}
+        id={`e-${field.key}`}
+        value={local}
+        members={members}
+        onChange={(v) => {
+          setLocal(v)
+          void onSave(v)
+        }}
+      />
     </div>
   )
 }
@@ -255,11 +425,18 @@ function GithubLink({ data, readOnly, onChanged }: { data: IssueDetailData; read
         href={issue.githubIssueUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+        className="group flex items-start gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
-        <CircleDotIcon className="size-4" aria-hidden />
-        {tAll('github.issueLink', { number: issue.githubIssueNumber })}
-        <ExternalLinkIcon className="size-3" aria-hidden />
+        <CircleDotIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+        <span className="grid min-w-0">
+          <span className="truncate font-medium group-hover:underline">{issue.title}</span>
+          <span className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+            {data.github.repo
+              ? `${data.github.repo}#${issue.githubIssueNumber}`
+              : tAll('github.issueLink', { number: issue.githubIssueNumber })}
+            <ExternalLinkIcon className="size-3" aria-hidden />
+          </span>
+        </span>
       </a>
     )
   }
@@ -283,16 +460,17 @@ function GithubLink({ data, readOnly, onChanged }: { data: IssueDetailData; read
   )
 }
 
-function SideRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-1">
-      <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      {children}
-    </div>
-  )
-}
-
-function EditableTitle({ value, readOnly, onSave }: { value: string; readOnly: boolean; onSave: (v: string) => Promise<boolean> }) {
+function EditableTitle({
+  value,
+  readOnly,
+  small,
+  onSave,
+}: {
+  value: string
+  readOnly: boolean
+  small?: boolean
+  onSave: (v: string) => Promise<boolean>
+}) {
   const t = useTranslations('issues')
   const tAll = useTranslations()
   const [editing, setEditing] = useState(false)
@@ -301,7 +479,7 @@ function EditableTitle({ value, readOnly, onSave }: { value: string; readOnly: b
   if (!editing) {
     return (
       <h1
-        className="group text-2xl font-semibold tracking-tight break-words"
+        className={cn('group leading-tight font-semibold tracking-tight text-pretty break-words', small ? 'text-xl' : 'text-2xl')}
         title={readOnly ? undefined : t('clickToEdit')}
         onClick={() => {
           if (readOnly) return
@@ -362,7 +540,10 @@ function EditableField({
   readOnly,
   onSave,
   onFilesAdded,
+  tone,
 }: {
+  /** D56: Expected (ok, ✓ xanh) / Actual (bad, ✕ đỏ) hiện thành thẻ */
+  tone?: 'ok' | 'bad'
   field: FieldLike
   value: unknown
   members: MemberLike[]
@@ -389,7 +570,10 @@ function EditableField({
   const instant = ['SELECT', 'MULTISELECT', 'USER', 'CHECKBOX', 'DATE', 'IMAGES'].includes(field.type)
 
   async function commit(v: unknown) {
-    const r = buildValuesSchema([field], { mode: 'patch', memberIds: new Set(members.filter((m) => !m.former).map((m) => m.id)) }).safeParse({ [field.key]: v })
+    const r = buildValuesSchema([field], {
+      mode: 'patch',
+      memberIds: new Set(members.filter((m) => !m.former).map((m) => m.id)),
+    }).safeParse({ [field.key]: v })
     if (!r.success) {
       setError(errText(r.error.issues[0]?.message))
       return
@@ -405,15 +589,25 @@ function EditableField({
   }
 
   const label = (
-    <div className="text-sm font-medium">
+    <div
+      className={cn(
+        'flex items-center gap-1.5 text-xs text-muted-foreground',
+        tone === 'ok' && 'font-medium text-success',
+        tone === 'bad' && 'font-medium text-destructive',
+      )}
+    >
+      {tone === 'ok' && <CircleCheckIcon className="size-3.5" aria-hidden />}
+      {tone === 'bad' && <CircleXIcon className="size-3.5" aria-hidden />}
       {field.label}
-      {field.required && <span className="ml-0.5 text-destructive">*</span>}
+      {field.required && <span className="text-destructive">*</span>}
     </div>
   )
+  const wrap = (node: React.ReactNode) =>
+    tone ? <div className="grid content-start rounded-lg border bg-card p-3">{node}</div> : node
 
   if (instant && !readOnly) {
-    return (
-      <div className="grid gap-1.5">
+    return wrap(
+      <div className="grid min-w-0 gap-1.5 [&_[data-slot=select-trigger]]:max-w-full">
         {label}
         <FieldInput
           field={field}
@@ -432,12 +626,12 @@ function EditableField({
           invalid={!!error}
         />
         {error && <p className="text-sm text-destructive">{error}</p>}
-      </div>
+      </div>,
     )
   }
 
   if (!editing) {
-    return (
+    return wrap(
       <div className="grid gap-1">
         {label}
         <div
@@ -456,15 +650,23 @@ function EditableField({
               setEditing(true)
             }
           }}
-          className={readOnly ? 'text-sm' : '-mx-2 cursor-text rounded-md px-2 py-1 text-sm hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'}
+          className={
+            readOnly
+              ? 'text-sm'
+              : '-mx-2 cursor-text rounded-md px-2 py-1 text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+          }
         >
-          <FieldDisplay field={field} value={value} members={members} files={files} />
+          {field.type === 'TEXTAREA' && isSteps(field) && typeof value === 'string' && value.includes('\n') ? (
+            <Steps text={value} />
+          ) : (
+            <FieldDisplay field={field} value={value} members={members} files={files} />
+          )}
         </div>
-      </div>
+      </div>,
     )
   }
 
-  return (
+  return wrap(
     <div
       className="grid gap-1.5"
       onKeyDown={(e) => {
@@ -476,7 +678,15 @@ function EditableField({
       }}
     >
       {label}
-      <FieldInput field={field} id={`e-${field.key}`} value={draft} onChange={setDraft} members={members} invalid={!!error} autoFocus />
+      <FieldInput
+        field={field}
+        id={`e-${field.key}`}
+        value={draft}
+        onChange={setDraft}
+        members={members}
+        invalid={!!error}
+        autoFocus
+      />
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex gap-2">
         <Button size="sm" onClick={() => void commit(draft)} disabled={busy}>
@@ -486,7 +696,30 @@ function EditableField({
           {tAll('common.cancel')}
         </Button>
       </div>
-    </div>
+    </div>,
+  )
+}
+
+const isSteps = (f: FieldLike) => /step|bước|tái hiện|reproduce/i.test(f.label)
+
+/** Steps nhiều dòng → danh sách có số tròn (bỏ "1." / "-" / "Bước 1:" ở đầu dòng). */
+function Steps({ text }: { text: string }) {
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => l.replace(/^(?:(?:bước|step)\s*\d+\s*[:.)-]?|\d+\s*[.):-]|[-•*])\s*/i, ''))
+  return (
+    <ol className="grid gap-1.5">
+      {lines.map((l, i) => (
+        <li key={i} className="flex gap-2.5">
+          <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground tabular-nums">
+            {i + 1}
+          </span>
+          <span className="min-w-0 break-words">{l}</span>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -537,8 +770,7 @@ function Comments({ data, readOnly, onChanged }: { data: IssueDetailData; readOn
   }
 
   return (
-    <section className="grid gap-3">
-      <h2 className="font-medium">{t('comments')}</h2>
+    <section className="grid gap-3" aria-label={t('comments')}>
       {data.comments.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('noComments')}</p>
       ) : (
@@ -552,93 +784,97 @@ function Comments({ data, readOnly, onChanged }: { data: IssueDetailData; readOn
                 key={c.id}
                 id={`c-${c.id}`}
                 data-focused={focused === c.id || undefined}
-                className="grid scroll-mt-20 gap-1 rounded-lg border bg-card p-3 data-[focused]:ring-2 data-[focused]:ring-primary"
+                className="flex scroll-mt-20 gap-3 rounded-lg p-2 data-[focused]:bg-accent data-[focused]:ring-2 data-[focused]:ring-primary"
               >
-                <div className="flex items-center gap-2 text-sm">
-                  <span className="font-medium">{c.author.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {format.relativeTime(new Date(c.createdAt))}
-                    {edited && ` · ${t('edited')}`}
-                  </span>
-                  {!readOnly && (
-                    <span className="ml-auto flex gap-1">
-                      {mine && (
-                        <Button
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label={t('editComment')}
-                          onClick={() => {
-                            setEditingId(c.id)
-                            setEditBody(c.body)
-                          }}
-                        >
-                          <PencilIcon />
-                        </Button>
-                      )}
-                      {canDelete && (
-                        <Confirm
-                          title={t('deleteComment')}
-                          description={t('deleteCommentConfirm')}
-                          confirmLabel={tAll('common.delete')}
-                          onConfirm={async () => {
-                            try {
-                              await api(`${base}/${c.id}`, { method: 'DELETE' })
-                              toast.success(t('commentDeleted'))
-                              onChanged()
-                            } catch (e) {
-                              toast.error(errorMessage(e, tAll))
-                            }
-                          }}
-                          trigger={
-                            <Button size="icon-sm" variant="ghost" aria-label={t('deleteComment')}>
-                              <Trash2Icon />
-                            </Button>
-                          }
-                        />
-                      )}
+                <MemberAvatar id={c.author.id} name={c.author.name} className="mt-0.5 size-7 text-[11px]" />
+                <div className="grid min-w-0 flex-1 gap-1">
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="font-medium">{c.author.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {format.relativeTime(new Date(c.createdAt))}
+                      {edited && ` · ${t('edited')}`}
                     </span>
+                    {!readOnly && (
+                      <span className="ml-auto flex gap-1">
+                        {mine && (
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label={t('editComment')}
+                            onClick={() => {
+                              setEditingId(c.id)
+                              setEditBody(c.body)
+                            }}
+                          >
+                            <PencilIcon />
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Confirm
+                            title={t('deleteComment')}
+                            description={t('deleteCommentConfirm')}
+                            confirmLabel={tAll('common.delete')}
+                            onConfirm={async () => {
+                              try {
+                                await api(`${base}/${c.id}`, { method: 'DELETE' })
+                                toast.success(t('commentDeleted'))
+                                onChanged()
+                              } catch (e) {
+                                toast.error(errorMessage(e, tAll))
+                              }
+                            }}
+                            trigger={
+                              <Button size="icon-sm" variant="ghost" aria-label={t('deleteComment')}>
+                                <Trash2Icon />
+                              </Button>
+                            }
+                          />
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  {editingId === c.id ? (
+                    <div className="grid gap-2">
+                      <MentionTextarea
+                        value={editBody}
+                        onChange={setEditBody}
+                        rows={3}
+                        aria-label={t('editComment')}
+                        autoFocus
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                            e.preventDefault()
+                            void saveEdit(c.id)
+                          }
+                          if (e.key === 'Escape') setEditingId(null)
+                        }}
+                      />
+                      <div className="flex gap-2">
+                        <Button size="sm" onClick={() => void saveEdit(c.id)}>
+                          {tAll('common.save')}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                          {tAll('common.cancel')}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm whitespace-pre-wrap break-words">{withMentions(c.body, members)}</p>
                   )}
                 </div>
-                {editingId === c.id ? (
-                  <div className="grid gap-2">
-                    <MentionTextarea
-                      value={editBody}
-                      onChange={setEditBody}
-                      rows={3}
-                      aria-label={t('editComment')}
-                      autoFocus
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                          e.preventDefault()
-                          void saveEdit(c.id)
-                        }
-                        if (e.key === 'Escape') setEditingId(null)
-                      }}
-                    />
-                    <div className="flex gap-2">
-                      <Button size="sm" onClick={() => void saveEdit(c.id)}>
-                        {tAll('common.save')}
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
-                        {tAll('common.cancel')}
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-sm whitespace-pre-wrap break-words">{withMentions(c.body, members)}</p>
-                )}
               </li>
             )
           })}
         </ul>
       )}
       {!readOnly && (
-        <div className="grid gap-2">
+        <div className="grid rounded-lg border bg-card transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
           <MentionTextarea
             value={body}
             rows={3}
             placeholder={t('commentPlaceholder')}
             aria-label={t('comments')}
+            className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
             onChange={setBody}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -647,9 +883,21 @@ function Comments({ data, readOnly, onChanged }: { data: IssueDetailData; readOn
               }
             }}
           />
-          <Button className="justify-self-end" size="sm" onClick={send} disabled={busy || !body.trim()}>
-            {t('send')}
-          </Button>
+          <div className="flex items-center gap-2 border-t px-2 py-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="@"
+              onClick={() => setBody((b) => (b && !/\s$/.test(b) ? `${b} @` : `${b}@`))}
+            >
+              <AtSignIcon />
+            </Button>
+            <span className="text-xs text-muted-foreground coarse:hidden">{t('sendHint')}</span>
+            <Button className="ml-auto" size="sm" onClick={send} disabled={busy || !body.trim()}>
+              {t('send')}
+            </Button>
+          </div>
         </div>
       )}
     </section>

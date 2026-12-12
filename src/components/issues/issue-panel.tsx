@@ -48,7 +48,7 @@ export function IssuePanel({
 
   return (
     <Sheet open={!!number} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto p-4 sm:max-w-2xl" closeLabel={tAll('common.close')}>
+      <SheetContent className="w-full overflow-y-auto p-4 data-[side=right]:w-full data-[side=right]:sm:max-w-[680px] sm:p-5" closeLabel={tAll('common.close')}>
         <SheetTitle className="sr-only">{data?.issue.code ?? t('details')}</SheetTitle>
         <SheetDescription className="sr-only">{data?.issue.title ?? ''}</SheetDescription>
         {error ? (

@@ -20,7 +20,11 @@ export type DisplayProps = {
 
 function Empty() {
   const t = useTranslations('issues')
-  return <span className="text-muted-foreground">{t('empty')}</span>
+  return (
+    <span className="text-muted-foreground/60" aria-label={t('empty')}>
+      —
+    </span>
+  )
 }
 
 function TextDisplay({ value, compact }: DisplayProps) {
@@ -82,10 +86,10 @@ function ImagesDisplay({ value, files, compact }: DisplayProps) {
   const [preview, setPreview] = useState<UploadedFile | null>(null)
   if (!Array.isArray(value) || value.length === 0) return compact ? null : <Empty />
   const list = (value as string[]).map((id) => files?.[id]).filter((f): f is UploadedFile => !!f)
-  const size = compact ? 'size-7' : 'size-24'
+  const size = compact ? 'size-7' : 'aspect-[16/10] w-full'
   return (
     <>
-      <span className="flex flex-wrap gap-1.5">
+      <span className={compact ? 'flex flex-wrap gap-1.5' : 'grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2'}>
         {list.map((f) => (
           <button
             key={f.id}

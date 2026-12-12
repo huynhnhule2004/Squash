@@ -76,8 +76,8 @@ export function ActivityItem({ a }: { a: ActivityRow }) {
   }
   const at = new Date(a.createdAt)
   return (
-    <li className="flex gap-2 text-sm">
-      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted-foreground/60" aria-hidden />
+    <li className="relative flex gap-2 text-sm">
+      <span className="absolute top-[7px] -left-4 size-[7px] rounded-full bg-muted-foreground/50 ring-2 ring-background" aria-hidden />
       <div className="min-w-0">
         <span className="break-words">{text}</span>{' '}
         <time dateTime={at.toISOString()} title={format.dateTime(at, 'dateTime')} className="text-xs text-muted-foreground">

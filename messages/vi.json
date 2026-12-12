@@ -316,7 +316,7 @@
     "clickToEdit": "Bấm để sửa",
     "comments": "Bình luận",
     "noComments": "Chưa có bình luận.",
-    "commentPlaceholder": "Viết bình luận… (Ctrl+Enter để gửi)",
+    "commentPlaceholder": "Viết bình luận… gõ @ để nhắc tên",
     "send": "Gửi",
     "commentAdded": "Đã gửi bình luận",
     "commentDeleted": "Đã xoá bình luận",
@@ -338,7 +338,14 @@
     "similarTitle": "{count, plural, other {Có thể trùng với # bug đã có}}",
     "similarHint": "Mở để kiểm tra trước khi lưu. Vẫn lưu được nếu đây là bug khác.",
     "annotate": "Chú thích ảnh {name}",
-    "annotateSaved": "Đã lưu ảnh chú thích"
+    "annotateSaved": "Đã lưu ảnh chú thích",
+    "properties": "Thuộc tính",
+    "githubCard": "Issue GitHub đã liên kết",
+    "sendHint": "Ctrl Enter để gửi",
+    "addImage": "Thêm ảnh / dán Ctrl+V",
+    "actualLabel": "Thực tế",
+    "zoomImage": "Phóng to {name}",
+    "expectedLabel": "Mong đợi"
   },
   "activity": {
     "CREATED": "{actor} đã tạo bug",

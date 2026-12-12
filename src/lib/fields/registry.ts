@@ -46,6 +46,8 @@ export interface FieldTypeDef {
   /** true nếu khác nhau (để ghi Activity FIELD_CHANGED) */
   diff(a: unknown, b: unknown): boolean
   hasOptions: boolean
+  /** D56: trường chiếm cả hàng ở trang chi tiết (chữ dài, ảnh); còn lại xếp lưới 2 cột. */
+  wide?: boolean
 }
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -140,7 +142,7 @@ const text = (type: 'TEXT' | 'TEXTAREA', max: number): FieldTypeDef => ({
 
 const defs: Record<FieldType, FieldTypeDef> = {
   TEXT: text('TEXT', 1000),
-  TEXTAREA: text('TEXTAREA', 20000),
+  TEXTAREA: { ...text('TEXTAREA', 20000), wide: true },
 
   NUMBER: {
     type: 'NUMBER',
@@ -308,6 +310,7 @@ const defs: Record<FieldType, FieldTypeDef> = {
 
   IMAGES: {
     type: 'IMAGES',
+    wide: true,
     labelKey: 'fieldTypes.images',
     zod: (_f, ctx) =>
       z

@@ -64,6 +64,7 @@ test('tạo dự án → log bug có ảnh → tìm "tran chu" → export xlsx +
   // Đổi Priority → lịch sử
   await page.locator('#e-priority').click()
   await page.getByRole('option', { name: 'Low', exact: true }).click()
+  await page.getByRole('tab', { name: /Lịch sử/ }).click()
   await expect(page.getByText(/đổi Priority từ High → Low/)).toBeVisible()
 
   // Tìm không dấu trong danh sách

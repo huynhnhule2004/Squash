@@ -40,6 +40,7 @@ import { FieldDisplay } from '@/components/fields/field-display'
 import { MemberSelect } from '@/components/fields/field-input'
 import type { UploadedFile } from '@/components/fields/images-input'
 import { StatusSelect } from '@/components/fields/status-select'
+import { LazySelectCell } from './lazy-select-cell'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -137,6 +138,21 @@ function savePrefs(key: string, prefs: object) {
   }
 }
 
+// Kiểu nút Select khi đang mở trong ô bảng (giống LazySelectCell để không nhảy giao diện)
+/** Giữ tham chiếu cũ khi giá trị mới có cùng nội dung (so JSON) — dữ liệu nhỏ: trường, trạng thái, thành viên. */
+function useStable<T>(value: T): T {
+  const [state, setState] = useState({ seen: value, kept: value })
+  if (state.seen !== value) {
+    const kept = JSON.stringify(state.kept) === JSON.stringify(value) ? state.kept : value
+    setState({ seen: value, kept })
+    return kept
+  }
+  return state.kept
+}
+
+const INLINE_TRIGGER =
+  'h-7 w-full border-transparent bg-transparent px-1.5 text-[13px] shadow-none hover:bg-muted focus-visible:bg-muted dark:bg-transparent dark:hover:bg-muted [&>svg:last-child]:opacity-0 hover:[&>svg:last-child]:opacity-100 focus-visible:[&>svg:last-child]:opacity-100 data-[state=open]:[&>svg:last-child]:opacity-100'
+
 export function IssueList({
   projectKey,
   isOwner,
@@ -171,26 +187,33 @@ export function IssueList({
     setItems(data.items)
   }
 
-  const activeFields = useMemo(() => data.fields.filter((f) => !f.archivedAt), [data.fields])
-  const statusById = useMemo(() => new Map(data.statuses.map((s) => [s.id, s])), [data.statuses])
-  const memberById = useMemo(() => new Map(data.members.map((m) => [m.id, m])), [data.members])
+  // D62: router.refresh() trả mảng mới dù nội dung không đổi → giữ tham chiếu cũ để `columns` không tạo lại
+  // (tạo lại = TanStack gắn lại mọi ô của bảng: chậm và mất focus sau khi sửa nhanh)
+  const fields = useStable(data.fields)
+  const statuses = useStable(data.statuses)
+  const members = useStable(data.members)
+  const files = useStable(data.files)
+  const activeFields = useMemo(() => fields.filter((f) => !f.archivedAt), [fields])
+  const statusById = useMemo(() => new Map(statuses.map((s) => [s.id, s])), [statuses])
+  const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
 
   const sort = query.sort ?? 'number'
   const order = query.order ?? 'desc'
 
+  // D62: không phụ thuộc `items` — nếu đổi theo items, `columns` tạo lại sau mỗi lần sửa và TanStack gắn lại
+  // TOÀN BỘ ô của bảng (mỗi hàm cell là một component) → chậm + mất focus.
   const patchIssue = useCallback(
     async (item: ListItem, body: Record<string, unknown>, optimistic: Partial<ListItem>) => {
-      const prev = items
       setItems((all) => all.map((i) => (i.id === item.id ? { ...i, ...optimistic, values: { ...i.values, ...(optimistic.values ?? {}) } } : i)))
       try {
         await api(`/api/projects/${projectKey}/issues/${item.number}`, { method: 'PATCH', body })
         router.refresh()
       } catch (e) {
-        setItems(prev) // hoàn tác
+        setItems((all) => all.map((i) => (i.id === item.id ? item : i))) // hoàn tác đúng dòng này
         toast.error(errorMessage(e, tAll))
       }
     },
-    [items, projectKey, router, tAll],
+    [projectKey, router, tAll],
   )
 
   const SortHeader = useCallback(
@@ -269,14 +292,22 @@ export function IssueList({
           if (readOnly) return s ? <ColorBadge color={s.color}>{s.name}</ColorBadge> : null
           return (
             <div onClick={(e) => e.stopPropagation()}>
-              <StatusSelect
-                size="sm"
-                className="h-7 w-full border-transparent bg-transparent px-1.5 text-[13px] shadow-none hover:bg-muted focus-visible:bg-muted dark:bg-transparent dark:hover:bg-muted [&>svg:last-child]:opacity-0 hover:[&>svg:last-child]:opacity-100 focus-visible:[&>svg:last-child]:opacity-100 data-[state=open]:[&>svg:last-child]:opacity-100"
-                statuses={data.statuses}
-                value={row.original.statusId}
+              <LazySelectCell
                 ariaLabel={`${tIssues('status')} ${row.original.code}`}
-                onChange={(statusId) => patchIssue(row.original, { statusId }, { statusId })}
-              />
+                display={s ? <ColorBadge color={s.color}>{s.name}</ColorBadge> : null}
+              >
+                {(lazy) => (
+                  <StatusSelect
+                    {...lazy}
+                    size="sm"
+                    className={INLINE_TRIGGER}
+                    statuses={statuses}
+                    value={row.original.statusId}
+                    ariaLabel={`${tIssues('status')} ${row.original.code}`}
+                    onChange={(statusId) => patchIssue(row.original, { statusId }, { statusId })}
+                  />
+                )}
+              </LazySelectCell>
             </div>
           )
         },
@@ -286,8 +317,8 @@ export function IssueList({
         size: 160,
         header: () => <SortHeader id="assignee" label={tIssues('assignee')} />,
         cell: ({ row }) => {
+          const m = row.original.assigneeId ? memberById.get(row.original.assigneeId) : undefined
           if (readOnly) {
-            const m = row.original.assigneeId ? memberById.get(row.original.assigneeId) : undefined
             return m ? (
               <span className="flex min-w-0 items-center gap-1.5">
                 <MemberAvatar id={m.id} name={m.name} image={m.image} />
@@ -299,15 +330,35 @@ export function IssueList({
           }
           return (
             <div onClick={(e) => e.stopPropagation()}>
-              <MemberSelect
-                value={row.original.assigneeId}
-                members={data.members}
-                placeholder={tIssues('unassigned')}
-                className="h-7 w-full border-transparent bg-transparent px-1.5 text-[13px] shadow-none hover:bg-muted focus-visible:bg-muted dark:bg-transparent dark:hover:bg-muted [&>svg:last-child]:opacity-0 hover:[&>svg:last-child]:opacity-100 focus-visible:[&>svg:last-child]:opacity-100 data-[state=open]:[&>svg:last-child]:opacity-100 sm:w-full"
-                avatars
+              <LazySelectCell
                 ariaLabel={`${tIssues('assignee')} ${row.original.code}`}
-                onChange={(v) => patchIssue(row.original, { assigneeId: v ?? null }, { assigneeId: v ?? null })}
-              />
+                display={
+                  m ? (
+                    <>
+                      <MemberAvatar id={m.id} name={m.name} image={m.image} />
+                      <span className="truncate">{m.former ? tAll('common.formerMember', { name: m.name }) : m.name}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span aria-hidden className="size-5 shrink-0 rounded-full border border-dashed border-muted-foreground/50" />
+                      <span className="text-muted-foreground">{tIssues('unassigned')}</span>
+                    </>
+                  )
+                }
+              >
+                {(lazy) => (
+                  <MemberSelect
+                    {...lazy}
+                    value={row.original.assigneeId}
+                    members={members}
+                    placeholder={tIssues('unassigned')}
+                    className={`${INLINE_TRIGGER} sm:w-full`}
+                    avatars
+                    ariaLabel={`${tIssues('assignee')} ${row.original.code}`}
+                    onChange={(v) => patchIssue(row.original, { assigneeId: v ?? null }, { assigneeId: v ?? null })}
+                  />
+                )}
+              </LazySelectCell>
             </div>
           )
         },
@@ -326,38 +377,47 @@ export function IssueList({
                 const cur = typeof v === 'string' ? f.options.find((o) => o.value === v) : undefined
                 return (
                   <div onClick={(e) => e.stopPropagation()}>
-                    <Select
-                      value={cur?.value ?? NONE}
-                      onValueChange={(nv) => {
-                        const val = nv === NONE ? '' : nv
-                        void patchIssue(row.original, { values: { [f.key]: val } }, { values: { [f.key]: val || undefined } })
-                      }}
+                    <LazySelectCell
+                      ariaLabel={`${f.label} ${row.original.code}`}
+                      display={cur ? <ColorBadge color={cur.color}>{cur.value}</ColorBadge> : null}
                     >
-                      <SelectTrigger
-                        size="sm"
-                        aria-label={`${f.label} ${row.original.code}`}
-                        className="h-7 w-full border-transparent bg-transparent px-1.5 text-[13px] shadow-none hover:bg-muted focus-visible:bg-muted dark:bg-transparent dark:hover:bg-muted [&>svg:last-child]:opacity-0 hover:[&>svg:last-child]:opacity-100 focus-visible:[&>svg:last-child]:opacity-100 data-[state=open]:[&>svg:last-child]:opacity-100"
-                      >
-                        <SelectValue>{cur ? <ColorBadge color={cur.color}>{cur.value}</ColorBadge> : null}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {!f.required && (
-                          <SelectItem value={NONE}>
-                            <span className="text-muted-foreground">{tAll('common.none')}</span>
-                          </SelectItem>
-                        )}
-                        {f.options.map((o) => (
-                          <SelectItem key={o.value} value={o.value}>
-                            <ColorBadge color={o.color}>{o.value}</ColorBadge>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      {(lazy) => (
+                        <Select
+                          defaultOpen={lazy.defaultOpen}
+                          onOpenChange={lazy.onOpenChange}
+                          value={cur?.value ?? NONE}
+                          onValueChange={(nv) => {
+                            const val = nv === NONE ? '' : nv
+                            void patchIssue(row.original, { values: { [f.key]: val } }, { values: { [f.key]: val || undefined } })
+                          }}
+                        >
+                          <SelectTrigger
+                            size="sm"
+                            aria-label={`${f.label} ${row.original.code}`}
+                            className={INLINE_TRIGGER}
+                          >
+                            <SelectValue>{cur ? <ColorBadge color={cur.color}>{cur.value}</ColorBadge> : null}</SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {!f.required && (
+                              <SelectItem value={NONE}>
+                                <span className="text-muted-foreground">{tAll('common.none')}</span>
+                              </SelectItem>
+                            )}
+                            {f.options.map((o) => (
+                              <SelectItem key={o.value} value={o.value}>
+                                <ColorBadge color={o.color}>{o.value}</ColorBadge>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </LazySelectCell>
                   </div>
                 )
               }
               if (fieldDef(f.type).isEmpty(v)) return <Dash />
-              return <FieldDisplay field={f} value={v} members={data.members} files={data.files} compact />
+              return <FieldDisplay field={f} value={v} members={members} files={files} compact />
             },
           }),
         ),
@@ -373,7 +433,7 @@ export function IssueList({
       }),
     ])
     return cols
-  }, [activeFields, data.members, data.statuses, data.files, statusById, memberById, readOnly, projectKey, patchIssue, SortHeader, t, tIssues, tAll, format])
+  }, [activeFields, members, statuses, files, statusById, memberById, readOnly, projectKey, patchIssue, SortHeader, t, tIssues, tAll, format])
 
   // Tuỳ chọn cột theo người dùng (localStorage — SPEC §4.5)
   const [visibility, setVisibility] = useState<ColumnVisibilityState>({})

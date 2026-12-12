@@ -16,6 +16,8 @@ export function StatusSelect({
   size,
   ariaLabel,
   placeholder,
+  defaultOpen,
+  onOpenChange,
 }: {
   id?: string
   statuses: Pick<StatusLike, 'id' | 'name' | 'color'>[]
@@ -26,10 +28,13 @@ export function StatusSelect({
   size?: 'sm' | 'default'
   ariaLabel?: string
   placeholder?: string
+  /** D62: ô lười trong bảng — gắn Select khi bấm và mở ngay */
+  defaultOpen?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const current = statuses.find((s) => s.id === value)
   return (
-    <Select value={current?.id ?? ''} onValueChange={onChange} disabled={disabled}>
+    <Select value={current?.id ?? ''} onValueChange={onChange} disabled={disabled} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       <SelectTrigger id={id} size={size} className={cn('w-full', className)} aria-label={ariaLabel}>
         <SelectValue placeholder={placeholder}>
           {current ? <ColorBadge color={current.color}>{current.name}</ColorBadge> : placeholder ? <span className="text-muted-foreground">{placeholder}</span> : null}

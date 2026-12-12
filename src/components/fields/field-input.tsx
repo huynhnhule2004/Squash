@@ -200,6 +200,8 @@ export function MemberSelect({
   placeholder,
   avatars = false,
   ariaLabel,
+  defaultOpen,
+  onOpenChange,
 }: {
   id?: string
   value: string | undefined | null
@@ -212,13 +214,22 @@ export function MemberSelect({
   /** D56: hiện avatar cạnh tên (bảng bug). */
   avatars?: boolean
   ariaLabel?: string
+  /** D62: ô lười trong bảng — gắn Select khi bấm và mở ngay */
+  defaultOpen?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const t = useTranslations('common')
   const current = members.find((m) => m.id === value)
   // D42: người đã rời dự án chỉ hiện ở giá trị đang chọn, không có trong danh sách để chọn lại
   const choices = members.filter((m) => !m.former)
   return (
-    <Select value={value ?? NONE} onValueChange={(v) => onChange(v === NONE ? undefined : v)} disabled={disabled}>
+    <Select
+      value={value ?? NONE}
+      onValueChange={(v) => onChange(v === NONE ? undefined : v)}
+      disabled={disabled}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+    >
       <SelectTrigger id={id} className={cn('w-full sm:w-64', className)} aria-invalid={invalid} aria-label={ariaLabel}>
         <SelectValue>
           {current ? (

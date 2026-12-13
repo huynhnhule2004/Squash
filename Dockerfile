@@ -15,6 +15,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT_STANDALONE=1
 # DATABASE_URL giả chỉ để `prisma generate` / build không cần DB thật
+# repo không có public/ → tạo rỗng để bước COPY ở runner không lỗi
+RUN mkdir -p public
 RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" npx prisma generate \
  && DATABASE_URL="postgresql://build:build@localhost:5432/build" AUTH_SECRET="build-only-secret-not-used-at-runtime-000" npm run build
 

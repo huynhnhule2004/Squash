@@ -277,6 +277,7 @@ export function GithubSettingsForm({ projectKey, initial, archived }: { projectK
             <li>{t('syncStatusOut')}</li>
             <li>{t('syncStatusIn')}</li>
             <li>{t('syncComments')}</li>
+            <li>{t('syncImages')}</li>
           </ul>
         </section>
       )}

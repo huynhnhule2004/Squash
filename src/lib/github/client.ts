@@ -66,3 +66,18 @@ export async function setGithubIssueState(token: string, repo: string, number: n
     ...(state === 'closed' ? { state_reason: 'completed' } : {}),
   })
 }
+
+type ContentResponse = { content: { path: string }; commit: { sha: string } }
+
+/**
+ * D63: ghi một file vào nhánh mặc định của repo (Contents API, cần quyền Contents: write).
+ * Trả link ảnh gắn theo commit (blob/<sha>/…?raw=true) — GitHub ký link này khi hiển thị issue nên xem được cả ở repo private.
+ */
+export async function putRepoImage(token: string, repo: string, path: string, data: Buffer, message: string) {
+  const r = await gh<ContentResponse>(token, 'PUT', `/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
+    message,
+    content: data.toString('base64'),
+  })
+  const enc = r.content.path.split('/').map(encodeURIComponent).join('/')
+  return `https://github.com/${repo}/blob/${r.commit.sha}/${enc}?raw=true`
+}

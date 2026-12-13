@@ -452,8 +452,11 @@ function GithubLink({ data, readOnly, onChanged }: { data: IssueDetailData; read
   async function create() {
     setBusy(true)
     try {
-      const r = await api<{ number: number }>(`/api/projects/${project.key}/issues/${issue.number}/github`, { method: 'POST' })
+      const r = await api<{ number: number; imagesSkipped?: number }>(`/api/projects/${project.key}/issues/${issue.number}/github`, {
+        method: 'POST',
+      })
       toast.success(tAll('github.created', { number: r.number }))
+      if (r.imagesSkipped) toast.warning(tAll('github.imagesSkipped', { count: r.imagesSkipped }), { duration: 10_000 })
       onChanged()
     } catch (e) {
       toast.error(errorMessage(e, tAll))

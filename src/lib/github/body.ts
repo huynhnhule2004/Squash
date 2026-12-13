@@ -2,7 +2,7 @@ import { fieldDef, type FormatCtx } from '@/lib/fields/registry'
 import type { FieldLike, IssueValues } from '@/lib/fields/types'
 
 // D47: nội dung issue GitHub (markdown) dựng từ các trường có giá trị — xử lý theo kiểu trường qua registry.
-// Hàm thuần để unit test. Ảnh chỉ ghi tên file (repo không đọc được file private của Squash).
+// Hàm thuần để unit test. D63: ảnh được app ghi vào repo rồi chèn dạng markdown; không ghi được → chỉ tên file.
 
 export type GithubBodyInput = {
   code: string
@@ -55,4 +55,23 @@ export function buildGithubIssueBody(i: GithubBodyInput): string {
   lines.push(i.squashUrl ? `[${i.labels.openInSquash} ${i.code}](${i.squashUrl})` : `${i.labels.footer} ${i.code}`)
   const body = lines.join('\n')
   return body.length > MAX_BODY ? `${body.slice(0, MAX_BODY)}\n\n…` : body
+}
+
+/** D63: đường dẫn ảnh trong repo — .squash/<mã bug>/<id>-<tên an toàn>. */
+export function githubImagePath(code: string, attachmentId: string, fileName: string, nonce = ''): string {
+  const clean = fileName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/^[-.]+/, '')
+    .slice(-80)
+  const id = `${attachmentId}${nonce}`.replace(/[^A-Za-z0-9]/g, '')
+  return `.squash/${code.replace(/[^A-Za-z0-9-]/g, '')}/${id}-${clean || 'image'}`
+}
+
+/** D63: markdown ảnh; tên file bỏ ký tự phá cú pháp. */
+export function githubImageMarkdown(fileName: string, url: string): string {
+  return `![${fileName.replace(/[\[\]()<>\n\r`!]/g, ' ').replace(/\s+/g, ' ').trim() || 'image'}](${url})`
 }

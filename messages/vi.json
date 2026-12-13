@@ -593,6 +593,7 @@
     "creating": "Đang tạo issue…",
     "created": "Đã tạo issue GitHub #{number}",
     "createFailed": "Đã lưu bug nhưng chưa tạo được issue GitHub: {reason}",
+    "imagesSkipped": "Không đưa được {count, plural, other {# ảnh}} lên repo (app cần quyền Contents: Read and write, hoặc nhánh chính đang bị bảo vệ) — issue chỉ ghi tên file.",
     "issueLink": "GitHub #{number}",
     "body": {
       "status": "Trạng thái",
@@ -641,6 +642,7 @@
     "syncStatusOut": "Bug sang nhóm \"Xong\" → đóng issue; mở lại → mở lại issue.",
     "syncStatusIn": "Đóng issue trên GitHub → bug sang trạng thái đầu tiên của nhóm \"Xong\"; mở lại → về trạng thái mặc định.",
     "syncComments": "Bình luận trên GitHub hiện trong bug (ghi \"từ GitHub\"). Bình luận viết trong Squash không gửi lên GitHub.",
+    "syncImages": "Ảnh của bug được app lưu vào thư mục .squash/ trong repo rồi chèn vào issue (cần quyền Contents: Read and write). Video chỉ ghi tên file.",
     "fromGithub": "từ GitHub",
     "openIssue": "Mở issue GitHub #{number}",
     "publicRepo": "Công khai",

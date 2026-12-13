@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { buildGithubIssueBody, githubIssueTitle } from '@/lib/github/body'
+import { buildGithubIssueBody, githubImageMarkdown, githubImagePath, githubIssueTitle } from '@/lib/github/body'
 import { signToken, verifyToken, verifyWebhookSignature } from '@/lib/github/signing'
 import type { FieldLike } from '@/lib/fields/types'
 import { githubRepoInput } from '@/lib/validators/github'
@@ -101,5 +101,16 @@ describe('buildGithubIssueBody', () => {
   it('tiêu đề có mã bug, cắt 256 ký tự', () => {
     expect(githubIssueTitle('OVF-1', 'Lỗi')).toBe('[OVF-1] Lỗi')
     expect(githubIssueTitle('OVF-1', 'x'.repeat(400))).toHaveLength(256)
+  })
+})
+
+describe('ảnh lên repo (D63)', () => {
+  it('đường dẫn an toàn: bỏ dấu, bỏ ký tự lạ, không thoát khỏi .squash/<mã>/', () => {
+    expect(githubImagePath('OVF-12', 'cm1abc', 'Ảnh lỗi (1).png', 'x9')).toBe('.squash/OVF-12/cm1abcx9-Anh-loi-1-.png')
+    expect(githubImagePath('OVF-12', 'cm1', '../../etc/passwd')).toBe('.squash/OVF-12/cm1-etc-passwd')
+    expect(githubImagePath('../X', 'a/b', '...')).toBe('.squash/X/ab-image')
+  })
+  it('markdown ảnh: tên file không phá cú pháp', () => {
+    expect(githubImageMarkdown('a](javascript:x).png', 'https://u')).toBe('![a javascript:x .png](https://u)')
   })
 })

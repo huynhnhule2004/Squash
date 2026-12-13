@@ -13,8 +13,9 @@ import {
   oauthAuthorizeUrl,
   userTokenFromCode,
 } from '@/lib/github/app'
-import { buildGithubIssueBody, githubIssueTitle } from '@/lib/github/body'
-import { GithubError, createGithubIssue, setGithubIssueState } from '@/lib/github/client'
+import { buildGithubIssueBody, githubImageMarkdown, githubImagePath, githubIssueTitle } from '@/lib/github/body'
+import { GithubError, createGithubIssue, putRepoImage, setGithubIssueState } from '@/lib/github/client'
+import { storage } from '@/lib/storage'
 import { signToken, verifyToken } from '@/lib/github/signing'
 import { requireMember, requireOwner, type Actor } from '@/lib/permissions'
 import type { GithubRepoInput } from '@/lib/validators/github'
@@ -220,11 +221,38 @@ export async function createIssueOnGithub(actor: Actor, key: string, number: num
     prisma.user.findUnique({ where: { id: issue.reporterId }, select: { name: true } }),
   ])
   const names = new Map(people.map((p) => [p.id, p.name]))
-  const attachments = await prisma.attachment.findMany({ where: { issueId: issue.id }, select: { id: true, fileName: true } })
-  const files = new Map(attachments.map((a) => [a.id, a.fileName]))
   const m = (locale === 'en' ? en : vi).github.body
   const code = `${project.key}-${issue.number}`
   const base = squashBaseUrl()
+
+  let token: string
+  try {
+    token = await installationToken(conn.installationId, conn.repoId)
+  } catch (e) {
+    throw githubAppError(e)
+  }
+
+  // D63: ảnh trong trường IMAGES → ghi vào repo (.squash/<mã>/), chèn markdown; lỗi → chỉ ghi tên file
+  const values = (issue.values ?? {}) as Record<string, unknown>
+  const imageIds = new Set(
+    fields.filter((f) => f.type === 'IMAGES').flatMap((f) => (Array.isArray(values[f.key]) ? (values[f.key] as unknown[]).map(String) : [])),
+  )
+  const attachments = await prisma.attachment.findMany({
+    where: { issueId: issue.id },
+    select: { id: true, fileName: true, mimeType: true, size: true, storageKey: true },
+  })
+  const files = new Map(attachments.map((a) => [a.id, { fileName: a.fileName, url: a.fileName }]))
+  const { uploaded, skipped } = await uploadImages(
+    token,
+    conn.repo,
+    code,
+    attachments.filter((a) => imageIds.has(a.id)),
+  )
+  for (const [id, url] of uploaded) {
+    const f = files.get(id)!
+    files.set(id, { fileName: f.fileName, url: githubImageMarkdown(f.fileName, url) })
+  }
+
   const body = buildGithubIssueBody({
     code,
     title: issue.title,
@@ -232,11 +260,11 @@ export async function createIssueOnGithub(actor: Actor, key: string, number: num
     assignee: issue.assigneeId ? names.get(issue.assigneeId) : null,
     reporter: reporter?.name,
     fields,
-    values: (issue.values ?? {}) as Record<string, unknown>,
-    // IMAGES: chỉ tên file — "url" ở đây là chuỗi hiển thị (formatText của registry dùng .url)
+    values,
+    // IMAGES: "url" là chuỗi hiển thị (formatText của registry dùng .url) — markdown ảnh nếu đã ghi vào repo, ngược lại tên file
     ctx: {
       memberName: (id) => names.get(id),
-      attachment: (id) => (files.has(id) ? { fileName: files.get(id)!, url: files.get(id)! } : undefined),
+      attachment: (id) => files.get(id),
       locale,
     },
     squashUrl: base ? `${base}/p/${project.key}/${issue.number}` : null,
@@ -244,9 +272,7 @@ export async function createIssueOnGithub(actor: Actor, key: string, number: num
   })
 
   let created: { number: number; url: string }
-  let token: string
   try {
-    token = await installationToken(conn.installationId, conn.repoId)
     created = await createGithubIssue(token, conn.repo, { title: githubIssueTitle(code, issue.title), body })
   } catch (e) {
     throw githubAppError(e)
@@ -270,7 +296,48 @@ export async function createIssueOnGithub(actor: Actor, key: string, number: num
   if (statuses.find((s) => s.id === issue.statusId)?.category === 'DONE') {
     await setGithubIssueState(token, conn.repo, created.number, 'closed').catch(() => undefined)
   }
-  return { number: created.number, url: created.url }
+  return { number: created.number, url: created.url, imagesSkipped: skipped }
+}
+
+const MAX_GITHUB_IMAGE = 10 * 1024 * 1024 // Contents API qua JSON base64 — ảnh lớn hơn chỉ ghi tên
+const MAX_GITHUB_IMAGES = 20
+
+/**
+ * D63: ghi ảnh vào repo, mỗi ảnh một commit của bot. Thiếu quyền Contents / nhánh được bảo vệ / lỗi mạng
+ * → bỏ qua ảnh đó (issue vẫn tạo, ảnh ghi tên file) và đếm vào skipped để UI báo.
+ */
+async function uploadImages(
+  token: string,
+  repo: string,
+  code: string,
+  list: { id: string; fileName: string; mimeType: string; size: number; storageKey: string }[],
+): Promise<{ uploaded: Map<string, string>; skipped: number }> {
+  const uploaded = new Map<string, string>()
+  let skipped = 0
+  const nonce = Date.now().toString(36) // lần tạo trước lỗi giữa chừng → không đụng file cũ (PUT file đã có cần sha)
+  for (const [i, a] of list.entries()) {
+    if (i >= MAX_GITHUB_IMAGES || !a.mimeType.startsWith('image/') || a.size > MAX_GITHUB_IMAGE) {
+      skipped++
+      continue
+    }
+    try {
+      const data = await storage().get(a.storageKey)
+      if (!data) {
+        skipped++
+        continue
+      }
+      const url = await putRepoImage(token, repo, githubImagePath(code, a.id, a.fileName, nonce), data, `Squash: image for ${code}`)
+      uploaded.set(a.id, url)
+    } catch (e) {
+      skipped++
+      // thiếu quyền / nhánh bị bảo vệ: các ảnh sau cũng sẽ lỗi y như vậy → dừng sớm
+      if (e instanceof GithubError && (e.reason === 'NO_ACCESS' || e.reason === 'NOT_FOUND' || e.httpStatus === 409)) {
+        skipped += list.length - i - 1
+        break
+      }
+    }
+  }
+  return { uploaded, skipped }
 }
 
 type StatusChange = {

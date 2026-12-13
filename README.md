@@ -57,7 +57,7 @@ Squash dùng một **GitHub App** của riêng bạn: Owner bấm "Kết nối G
    - **Homepage URL**: địa chỉ Squash (vd `http://localhost:3000`).
    - **Callback URL**: `<AUTH_URL>/api/github/callback`, tick **Request user authorization (OAuth) during installation**.
    - **Webhook**: bật, URL `<URL công khai>/api/github/webhook`, **Secret** = chuỗi ngẫu nhiên (`openssl rand -hex 32`). Chạy local thì GitHub không gọi được `localhost` → dùng đường hầm, vd `npx smee-client -u https://smee.io/<kênh> -t http://localhost:3000/api/github/webhook` và điền URL smee.
-   - **Permissions → Repository**: Issues = Read and write, Metadata = Read-only.
+   - **Permissions → Repository**: Issues = Read and write, Contents = Read and write (để app ghi ảnh của bug vào thư mục `.squash/` trong repo rồi chèn vào issue — D63; thiếu quyền này thì issue chỉ ghi tên file ảnh), Metadata = Read-only.
    - **Subscribe to events**: Issues, Issue comment, Repository.
    - **Where can this GitHub App be installed?**: Only on this account (hoặc Any account nếu team dùng nhiều tổ chức).
 2. Sau khi tạo: ghi **App ID**, **Client ID**, tạo **Client secret**, tải **private key** (.pem — để ngoài thư mục repo), slug là phần cuối của `https://github.com/apps/<slug>`.

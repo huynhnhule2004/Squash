@@ -593,6 +593,7 @@
     "creating": "Creating issue…",
     "created": "Created GitHub issue #{number}",
     "createFailed": "Bug saved, but the GitHub issue wasn't created: {reason}",
+    "imagesSkipped": "Could not put {count, plural, one {# image} other {# images}} into the repo (the app needs Contents: Read and write, or the default branch is protected) — the issue lists file names only.",
     "issueLink": "GitHub #{number}",
     "body": {
       "status": "Status",
@@ -641,6 +642,7 @@
     "syncStatusOut": "Bug moved to a \"Done\" status → issue closed; reopened → issue reopened.",
     "syncStatusIn": "Issue closed on GitHub → bug moves to the first \"Done\" status; reopened → back to the default status.",
     "syncComments": "GitHub comments appear on the bug (marked \"from GitHub\"). Comments written in Squash are not sent to GitHub.",
+    "syncImages": "Bug images are saved by the app into the .squash/ folder of the repo and embedded in the issue (needs Contents: Read and write). Videos are listed by file name only.",
     "fromGithub": "from GitHub",
     "openIssue": "Open GitHub issue #{number}",
     "publicRepo": "Public",

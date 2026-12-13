@@ -243,8 +243,11 @@ export function IssueForm({
       // D47: tạo issue GitHub SAU khi bug đã lưu — lỗi GitHub chỉ cảnh báo, bug vẫn còn (bấm tạo lại ở trang chi tiết)
       if (github?.connected && createOnGithub) {
         try {
-          const gh = await api<{ number: number }>(`/api/projects/${projectKey}/issues/${r.number}/github`, { method: 'POST' })
+          const gh = await api<{ number: number; imagesSkipped?: number }>(`/api/projects/${projectKey}/issues/${r.number}/github`, {
+            method: 'POST',
+          })
           toast.success(tAll('github.created', { number: gh.number }))
+          if (gh.imagesSkipped) toast.warning(tAll('github.imagesSkipped', { count: gh.imagesSkipped }), { duration: 10_000 })
         } catch (ghErr) {
           toast.warning(tAll('github.createFailed', { reason: errorMessage(ghErr, tAll) }), { duration: 10_000 })
         }

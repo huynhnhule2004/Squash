@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db'
 import { signToken } from '@/lib/github/signing'
 import * as github from '@/lib/services/github'
 import { handleGithubWebhook } from '@/lib/services/github-webhook'
+import { uploadAttachment } from '@/lib/services/attachments'
 import * as issues from '@/lib/services/issues'
 import { addMember, makeProject, makeUser, resetDb } from './helpers'
 
@@ -11,6 +12,7 @@ import { addMember, makeProject, makeUser, resetDb } from './helpers'
 type Call = { method: string; url: string; body?: Record<string, unknown>; auth?: string }
 let calls: Call[] = []
 let failNext: number | null = null
+let contentsStatus = 201 // D63: mã trả về khi ghi ảnh vào repo
 let nextIssue = 100
 /** bản cài mà user OAuth truy cập được (GET /user/installations) */
 let userInstalls: { id: number; app_id: number; account: { login: string; type: string } }[] = []
@@ -48,6 +50,11 @@ function mockGithub() {
     }
     if (/\/app\/installations\/\d+$/.test(url)) return Response.json({ id: Number(INSTALL), account: { login: 'acme', type: 'Organization' } })
     if (url.includes('/installation/repositories')) return Response.json({ total_count: REPOS.length, repositories: REPOS })
+    const put = /\/repos\/acme\/web\/contents\/(.+)$/.exec(url)
+    if (put && method === 'PUT') {
+      if (contentsStatus !== 201) return new Response('{}', { status: contentsStatus })
+      return Response.json({ content: { path: decodeURIComponent(put[1]) }, commit: { sha: 'c0ffee' } }, { status: 201 })
+    }
     if (method === 'POST' && url.endsWith('/repos/acme/web/issues')) {
       const n = nextIssue++
       return Response.json({ number: n, html_url: `https://github.com/acme/web/issues/${n}` }, { status: 201 })
@@ -75,8 +82,10 @@ const APP_ENV = {
 beforeEach(async () => {
   await resetDb()
   Object.assign(process.env, APP_ENV)
+  delete process.env.GITHUB_APP_PRIVATE_KEY_PATH
   calls = []
   failNext = null
+  contentsStatus = 201
   nextIssue = 100
   userInstalls = [{ id: Number(INSTALL), app_id: 42, account: { login: 'acme', type: 'Organization' } }]
   userRepoIds = [1001, 1002]
@@ -195,6 +204,7 @@ describe('kết nối GitHub App (D59)', () => {
   it('thiếu cấu hình app → GITHUB_NOT_CONFIGURED; cài đặt báo configured=false', async () => {
     const { owner } = await setup()
     delete process.env.GITHUB_APP_PRIVATE_KEY
+    delete process.env.GITHUB_APP_PRIVATE_KEY_PATH // .env máy dev có thể đặt sẵn
     await expect(github.githubConnectUrl(owner, 'OVF', 'install', 'http://x/cb')).rejects.toMatchObject({ code: 'GITHUB_NOT_CONFIGURED' })
     expect((await github.getGithubSettings(owner, 'OVF')).configured).toBe(false)
   })
@@ -239,7 +249,7 @@ describe('tạo issue + đồng bộ trạng thái', () => {
     await addMember(project, member)
     const bug = await issues.createIssue(member, 'OVF', { title: 'Tràn chữ', values: {} })
     const r = await github.createIssueOnGithub(member, 'OVF', bug.number)
-    expect(r).toEqual({ number: 100, url: 'https://github.com/acme/web/issues/100' })
+    expect(r).toEqual({ number: 100, url: 'https://github.com/acme/web/issues/100', imagesSkipped: 0 })
     const post = calls.find((c) => c.method === 'POST' && c.url.endsWith('/issues'))!
     expect(post).toMatchObject({ body: { title: '[OVF-1] Tràn chữ' }, auth: `Bearer ghs_inst_${INSTALL}` })
     const row = await prisma.issue.findUniqueOrThrow({ where: { id: bug.id }, include: { activities: true } })
@@ -250,6 +260,44 @@ describe('tạo issue + đồng bộ trạng thái', () => {
     const detail = await issues.getIssue(member, 'OVF', bug.number)
     expect(detail.github).toEqual({ connected: true, repo: 'acme/web' })
     expect(detail.issue.githubIssueUrl).toBe('https://github.com/acme/web/issues/100')
+  })
+
+  const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  )
+  async function bugWithImages(owner: { id: string }, project: { id: string }) {
+    await prisma.templateField.create({ data: { projectId: project.id, key: 'shots', label: 'Shots', type: 'IMAGES', order: 1 } })
+    const a = await uploadAttachment(owner, { projectKey: 'OVF', fieldKey: 'shots', fileName: 'Ảnh lỗi (1).png', data: PNG })
+    const b = await uploadAttachment(owner, { projectKey: 'OVF', fieldKey: 'shots', fileName: 'b.png', data: PNG })
+    return { bug: await issues.createIssue(owner, 'OVF', { title: 'Có ảnh', values: { shots: [a.id, b.id] } }), a, b }
+  }
+
+  it('D63: ảnh trong trường IMAGES được ghi vào .squash/<mã>/ trong repo và chèn vào issue', async () => {
+    const { owner, project } = await connected()
+    const { bug, a } = await bugWithImages(owner, project)
+    const r = await github.createIssueOnGithub(owner, 'OVF', bug.number)
+    expect(r.imagesSkipped).toBe(0)
+    const puts = calls.filter((c) => c.method === 'PUT')
+    expect(puts).toHaveLength(2)
+    expect(puts[0].url).toMatch(new RegExp(`/repos/acme/web/contents/\\.squash/OVF-1/${a.id}[a-z0-9]+-Anh-loi-1-\\.png$`))
+    expect(puts[0].body?.content).toBe(PNG.toString('base64'))
+    expect(puts[0].auth).toBe(`Bearer ghs_inst_${INSTALL}`)
+    const body = String(calls.find((c) => c.method === 'POST' && c.url.endsWith('/issues'))!.body!.body)
+    expect(body).toMatch(/!\[Ảnh lỗi 1 \.png\]\(https:\/\/github\.com\/acme\/web\/blob\/c0ffee\/\.squash\/OVF-1\/.+\?raw=true\)/)
+    expect(body.match(/!\[/g)).toHaveLength(2)
+  })
+
+  it('D63: app thiếu quyền Contents → issue vẫn tạo, ảnh chỉ ghi tên file, báo số ảnh bỏ qua, dừng sau lỗi đầu', async () => {
+    const { owner, project } = await connected()
+    const { bug } = await bugWithImages(owner, project)
+    contentsStatus = 403
+    const r = await github.createIssueOnGithub(owner, 'OVF', bug.number)
+    expect(r).toMatchObject({ number: 100, imagesSkipped: 2 })
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1)
+    const body = String(calls.find((c) => c.method === 'POST' && c.url.endsWith('/issues'))!.body!.body)
+    expect(body).toContain('Ảnh lỗi (1).png')
+    expect(body).not.toContain('![')
   })
 
   it('dự án chưa nối → GITHUB_NOT_CONNECTED; GitHub lỗi → bug vẫn còn, không có link', async () => {

@@ -103,6 +103,12 @@ export function IssueDetail({
   const [files, setFiles] = useState<Record<string, UploadedFile>>(() =>
     Object.fromEntries(data.attachments.map((a) => [a.id, a])),
   )
+  // Dữ liệu tải lại (vd file tải nền vừa gắn — D66) → gộp file mới, nếu không ô ảnh / video chỉ là khung trống.
+  const [syncedAttachments, setSyncedAttachments] = useState(data.attachments)
+  if (syncedAttachments !== data.attachments) {
+    setSyncedAttachments(data.attachments)
+    setFiles((p) => ({ ...p, ...Object.fromEntries(data.attachments.map((a) => [a.id, a])) }))
+  }
 
   const refresh = () => {
     if (onChanged) onChanged()

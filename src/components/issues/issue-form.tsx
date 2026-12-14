@@ -532,10 +532,11 @@ export function IssueForm({
   const footer = (
     <div
       className={cn(
-        'flex items-center gap-2 border-t bg-background/95 py-3 backdrop-blur',
+        'flex items-center gap-2 border-t py-3 backdrop-blur',
+        // Modal: DialogContent có p-4 → kéo footer ra đúng 1rem mỗi bên, nếu lố sẽ sinh thanh cuộn ngang.
         modal
-          ? 'sticky -bottom-6 -mx-6 mt-2 px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom))]'
-          : 'sticky bottom-0 z-20 -mx-4 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6',
+          ? 'sticky -bottom-4 -mx-4 mt-2 bg-popover/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))]'
+          : 'sticky bottom-0 z-20 -mx-4 bg-background/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6',
       )}
     >
       <span className="mr-auto min-w-0 text-xs text-muted-foreground" aria-live="polite">

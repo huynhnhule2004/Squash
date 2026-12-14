@@ -90,6 +90,49 @@ describe('issues.createIssue', () => {
   })
 })
 
+describe('issues.attachToIssue (D66 — tải file nền)', () => {
+  it('bug lưu trước, file xong sau → gắn vào trường ảnh, ghi lịch sử, gọi lại không gắn trùng', async () => {
+    const { owner } = await setup()
+    const bug = await issues.createIssue(owner, 'OVF', { title: 'video nền', values: validA() })
+    const up = await uploadAttachment(owner, { projectKey: 'OVF', fieldKey: 'evidence', fileName: 'v.png', data: PNG })
+    const r = await issues.attachToIssue(owner, 'OVF', bug.number, { attachmentId: up.id, fieldKey: 'evidence' })
+    expect(r).toEqual({ count: 1, changed: true })
+    const row = await prisma.issue.findUniqueOrThrow({ where: { id: bug.id }, include: { activities: true } })
+    expect((row.values as Record<string, unknown>).evidence).toEqual([up.id])
+    expect((await prisma.attachment.findUniqueOrThrow({ where: { id: up.id } })).issueId).toBe(bug.id)
+    expect(row.activities.some((a) => a.type === 'FIELD_CHANGED' && (a.data as { toCount?: number }).toCount === 1)).toBe(true)
+    expect(await issues.attachToIssue(owner, 'OVF', bug.number, { attachmentId: up.id, fieldKey: 'evidence' })).toEqual({ count: 1, changed: false })
+  })
+
+  it('nhiều file xong cùng lúc → không file nào bị ghi đè', async () => {
+    const { owner } = await setup()
+    const bug = await issues.createIssue(owner, 'OVF', { title: 'nhiều file', values: validA() })
+    const ups = await Promise.all([0, 1, 2, 3].map((i) => uploadAttachment(owner, { projectKey: 'OVF', fieldKey: 'evidence', fileName: `f${i}.png`, data: PNG })))
+    await Promise.all(ups.map((u) => issues.attachToIssue(owner, 'OVF', bug.number, { attachmentId: u.id, fieldKey: 'evidence' })))
+    const row = await prisma.issue.findUniqueOrThrow({ where: { id: bug.id } })
+    expect(new Set((row.values as Record<string, string[]>).evidence)).toEqual(new Set(ups.map((u) => u.id)))
+  })
+
+  it('chặn: file của người khác / đã gắn bug khác / dự án khác → NOT_FOUND; trường không phải ảnh → VALIDATION; người ngoài → NOT_FOUND', async () => {
+    const { owner, project } = await setup()
+    const member = await makeUser()
+    await addMember(project, member)
+    const stranger = await makeUser()
+    const other = await makeProject(owner, { key: 'OTH' })
+    const a = await issues.createIssue(owner, 'OVF', { title: 'A', values: validA() })
+    const b = await issues.createIssue(owner, 'OVF', { title: 'B', values: validA() })
+    const mine = await uploadAttachment(owner, { projectKey: 'OVF', fieldKey: 'evidence', fileName: 'm.png', data: PNG })
+    await expect(issues.attachToIssue(member, 'OVF', a.number, { attachmentId: mine.id, fieldKey: 'evidence' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await issues.attachToIssue(owner, 'OVF', a.number, { attachmentId: mine.id, fieldKey: 'evidence' })
+    await expect(issues.attachToIssue(owner, 'OVF', b.number, { attachmentId: mine.id, fieldKey: 'evidence' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const foreign = await saveAttachmentRaw({ projectId: other.id, uploadedBy: owner.id, fieldKey: null, fileName: 'x.png', mime: 'image/png', data: PNG })
+    await expect(issues.attachToIssue(owner, 'OVF', b.number, { attachmentId: foreign.id, fieldKey: 'evidence' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const up2 = await uploadAttachment(owner, { projectKey: 'OVF', fieldKey: 'evidence', fileName: 'n.png', data: PNG })
+    await expect(issues.attachToIssue(owner, 'OVF', b.number, { attachmentId: up2.id, fieldKey: 'screen' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(issues.attachToIssue(stranger, 'OVF', b.number, { attachmentId: up2.id, fieldKey: 'evidence' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+})
+
 describe('issues.updateIssue', () => {
   it('đổi Priority → Activity FIELD_CHANGED "Low → High"; searchText cập nhật', async () => {
     const { owner } = await setup()

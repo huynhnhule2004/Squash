@@ -5,7 +5,7 @@
 import { useFormatter, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   AtSignIcon,
@@ -37,6 +37,7 @@ import { MemberAvatar } from '@/components/common/member-avatar'
 import { fieldDef } from '@/lib/fields/registry'
 import { cn } from '@/lib/utils'
 import { ApiError, api, errorMessage } from '@/lib/client/api'
+import { UPLOAD_ATTACHED_EVENT } from '@/lib/client/upload-queue'
 import { buildValuesSchema } from '@/lib/fields/build-schema'
 import type { FieldLike, MemberLike, StatusLike } from '@/lib/fields/types'
 import { ActivityItem, type ActivityRow } from './activity-item'
@@ -107,6 +108,19 @@ export function IssueDetail({
     if (onChanged) onChanged()
     else router.refresh()
   }
+  // D66: file tải nền vừa gắn vào đúng bug đang mở → tải lại để hiện ảnh / video mới
+  const refreshRef = useRef(refresh)
+  useEffect(() => {
+    refreshRef.current = refresh
+  })
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ projectKey: string; number: number }>).detail
+      if (d?.projectKey === project.key && d.number === issue.number) refreshRef.current()
+    }
+    window.addEventListener(UPLOAD_ATTACHED_EVENT, on)
+    return () => window.removeEventListener(UPLOAD_ATTACHED_EVENT, on)
+  }, [project.key, issue.number])
 
   async function patch(body: Record<string, unknown>) {
     try {

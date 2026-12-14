@@ -4,13 +4,14 @@ import { useFormatter, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { ArrowDownUpIcon, DownloadIcon, Loader2Icon, XIcon } from 'lucide-react'
+import { ArrowDownUpIcon, DownloadIcon, Loader2Icon, RotateCcwIcon, XIcon } from 'lucide-react'
 import { ProgressBar } from '@/components/common/progress-bar'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { api, errorMessage } from '@/lib/client/api'
 import { JOBS_EVENT, downloadFile, takeAutoDownload, type JobDto } from '@/lib/client/jobs'
 import { isActive, isIndeterminate, jobPercent } from '@/lib/jobs/progress'
+import { type UploadItem, dismissUpload, retryUpload, useUploads } from '@/lib/client/upload-queue'
 import { cn } from '@/lib/utils'
 
 const FAST_MS = 1500
@@ -25,6 +26,8 @@ export function JobsIndicator() {
   const tAll = useTranslations()
   const format = useFormatter()
   const [open, setOpen] = useState(false)
+  const uploads = useUploads()
+  useUploadAnnouncements(uploads)
   const [items, setItems] = useState<JobDto[] | null>(null)
   const [error, setError] = useState(false)
   const prev = useRef<Map<string, JobDto['status']> | null>(null)
@@ -90,9 +93,12 @@ export function JobsIndicator() {
     }
   }, [load])
 
-  const active = items?.filter(isActive).length ?? 0
+  // D66: file tải nền đã chuyển cho bug đã lưu (có target) — hiện cùng chỗ với Import / Export
+  const bgUploads = uploads.filter((u) => u.target)
+  const uploadActive = bgUploads.filter((u) => u.status === 'uploading' || u.status === 'attaching').length
+  const active = (items?.filter(isActive).length ?? 0) + uploadActive
   // Ẩn hẳn khi chưa có việc nào (đa số người dùng không import / export thường xuyên)
-  if (!items?.length && !open) return null
+  if (!items?.length && !bgUploads.length && !open) return null
 
   async function cancel(j: JobDto) {
     try {
@@ -128,10 +134,19 @@ export function JobsIndicator() {
       <PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] p-0">
         <div className="border-b px-3 py-2 text-sm font-medium">{t('title')}</div>
         <div className="max-h-[60vh] overflow-y-auto">
+          {bgUploads.length > 0 && (
+            <ul className="grid border-b" aria-label={t('uploadsTitle')}>
+              {bgUploads.map((u) => (
+                <UploadRow key={u.id} item={u} onNavigate={() => setOpen(false)} />
+              ))}
+            </ul>
+          )}
           {error && !items ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t('loadError')}</p>
           ) : !items?.length ? (
+            bgUploads.length ? null : (
             <p className="px-3 py-8 text-center text-sm text-muted-foreground">{t('empty')}</p>
+            )
           ) : (
             <ul className="grid">
               {items.map((j) => (
@@ -203,6 +218,74 @@ function JobRow({ job: j, onCancel, onDismiss, onNavigate, when }: { job: JobDto
           </Link>
         </Button>
       )}
+    </li>
+  )
+}
+
+/** D66: toast khi file tải nền gắn xong / lỗi (một lần cho mỗi file). */
+function useUploadAnnouncements(uploads: UploadItem[]) {
+  const t = useTranslations('jobs')
+  const tAll = useTranslations()
+  const seen = useRef(new Map<string, UploadItem['status']>())
+  useEffect(() => {
+    for (const u of uploads) {
+      if (!u.target) continue
+      const was = seen.current.get(u.id)
+      seen.current.set(u.id, u.status)
+      if (was === u.status) continue
+      if (u.status === 'done' && was) toast.success(t('uploadAttached', { name: u.name, code: u.target.code }))
+      if (u.status === 'error') {
+        toast.error(t('uploadFailedFor', { name: u.name, code: u.target.code }), {
+          description: errorMessage(u.error, tAll),
+          duration: 15_000,
+          action: { label: t('retry'), onClick: () => retryUpload(u.id) },
+        })
+      }
+    }
+  }, [uploads, t, tAll])
+}
+
+function UploadRow({ item: u, onNavigate }: { item: UploadItem; onNavigate: () => void }) {
+  const t = useTranslations('jobs')
+  const tAll = useTranslations()
+  const pct = u.total ? Math.round((u.loaded / u.total) * 100) : 0
+  const running = u.status === 'uploading' || u.status === 'attaching'
+  const mb = (b: number) => (b / 1024 / 1024).toFixed(1)
+  const status =
+    u.status === 'uploading'
+      ? pct < 100
+        ? t('uploadProgress', { done: mb(u.loaded), total: mb(u.total), pct })
+        : t('uploadAttaching')
+      : u.status === 'attaching'
+        ? t('uploadAttaching')
+        : u.status === 'done'
+          ? t('uploadDone')
+          : errorMessage(u.error, tAll)
+  return (
+    <li className="grid gap-1.5 border-b px-3 py-2.5 text-sm last:border-0" data-testid="upload-row">
+      <div className="flex items-start gap-2">
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className="truncate font-medium">
+            {t('upload')} ·{' '}
+            <Link href={`/p/${u.target!.projectKey}/${u.target!.number}`} onClick={onNavigate} className="hover:underline">
+              {u.target!.code}
+            </Link>
+            <span className="font-normal text-muted-foreground"> · {u.name}</span>
+          </span>
+          <span className={cn('text-xs break-words', u.status === 'error' ? 'text-destructive' : 'text-muted-foreground')}>{status}</span>
+        </span>
+        {u.status === 'error' && (
+          <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => retryUpload(u.id)}>
+            <RotateCcwIcon /> {t('retry')}
+          </Button>
+        )}
+        {!running && (
+          <Button variant="ghost" size="icon" className="size-7" aria-label={t('dismiss')} onClick={() => dismissUpload(u.id)}>
+            <XIcon />
+          </Button>
+        )}
+      </div>
+      {running && <ProgressBar value={pct} indeterminate={u.status === 'attaching' || pct >= 100} label={status} />}
     </li>
   )
 }

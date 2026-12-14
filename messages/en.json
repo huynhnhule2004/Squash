@@ -336,7 +336,8 @@
     "adminSelf": "You cannot do this to your own account",
     "adminTargetIsAdmin": "Super admins cannot be disabled — remove the email from SUPERADMIN_EMAILS first",
     "adminUserNotFound": "No account uses this email yet",
-    "adminUserDisabled": "This account is disabled"
+    "adminUserDisabled": "This account is disabled",
+    "tooManyFiles": "Up to 50 files per field"
   },
   "issues": {
     "title": "Title",
@@ -417,7 +418,12 @@
     "uploadLimit": "png, jpg, gif, webp images or mp4 video — up to {mb}MB per file. Longer videos: paste a link into the Video (link) field.",
     "uploadProgress": "Uploading",
     "uploadProgressMb": "{done} / {total} MB · {pct}%",
-    "uploadProcessing": "Processing…"
+    "uploadProcessing": "Processing…",
+    "uploadRetry": "Retry",
+    "uploadDismiss": "Remove file {name}",
+    "uploadFailed": "Upload failed: {reason}",
+    "uploadsContinue": "{count, plural, one {# file is still uploading — it will be attached to {code} when done. You can keep working, just don't close the tab.} other {# files are still uploading — they will be attached to {code} when done. You can keep working, just don't close the tab.}}",
+    "waitRequiredUpload": "A required image field is still uploading — wait for it to finish, then save."
   },
   "activity": {
     "CREATED": "{actor} created the bug",
@@ -779,7 +785,7 @@
   "jobs": {
     "open": "Background jobs",
     "openActive": "Background jobs ({count} running)",
-    "title": "Import / Export",
+    "title": "Background tasks",
     "empty": "No jobs in the last 24 hours",
     "loadError": "Could not load jobs",
     "import": "Import",
@@ -805,7 +811,15 @@
     "exportFailed": "Export of {project} failed",
     "exportQueued": "Preparing the export — keep working, it will download automatically",
     "exportedCount": "{count} bugs",
-    "phase_images": "Loading images"
+    "phase_images": "Loading images",
+    "uploadsTitle": "Uploading files",
+    "upload": "Upload",
+    "uploadProgress": "{done} / {total} MB · {pct}%",
+    "uploadAttaching": "Attaching to bug…",
+    "uploadDone": "Attached to bug",
+    "uploadAttached": "Attached {name} to {code}",
+    "uploadFailedFor": "Could not attach {name} to {code}",
+    "retry": "Retry"
   },
   "admin": {
     "title": "Admin",

@@ -25,6 +25,7 @@ import { buildValuesSchema } from '@/lib/fields/build-schema'
 import type { FieldLike, MemberLike, StatusLike } from '@/lib/fields/types'
 import { z } from '@/lib/validators/zod-i18n'
 import { type DraftFile, clearDraft, draftKey, readDraft, sanitizeDraft, writeDraft } from '@/lib/client/issue-draft'
+import { forgetUploads, getUploads, handOffUploads } from '@/lib/client/upload-queue'
 
 type FormValues = {
   title: string
@@ -71,6 +72,13 @@ export function IssueForm({
   const [createOnGithub, setCreateOnGithub] = useState(!!github?.connected)
   const defaultStatus = statuses.find((s) => s.isDefault)?.id ?? statuses[0]?.id ?? ''
   const imageFields = fields.filter((f) => f.type === 'IMAGES')
+  // D66: file do form này bắt đầu tải (hàng đợi nền). Lưu bug khi còn file đang tải → bug lưu ngay, file gắn sau.
+  const pendingUploads = useRef<string[]>([])
+  useEffect(() => {
+    const ids = pendingUploads
+    // đóng form mà chưa lưu: bỏ file đang tải của form (file đã tải nhưng không gắn bug → server dọn sau 24h)
+    return () => forgetUploads(ids.current)
+  }, [])
 
   // Cùng schema với server (memberIds để kiểm trường USER)
   const schema = useMemo(
@@ -231,6 +239,16 @@ export function IssueForm({
   const fieldErrors = (errors.values ?? {}) as Record<string, { message?: string } | undefined>
 
   const save = async (v: FormValues, mode: 'save' | 'new') => {
+    // D66: trường ảnh bắt buộc mà ảnh duy nhất còn đang tải → chưa lưu được (server cũng sẽ báo thiếu)
+    const stillUploading = getUploads().filter((u) => pendingUploads.current.includes(u.id) && !u.result && u.status !== 'error')
+    for (const f of imageFields) {
+      const has = Array.isArray(v.values[f.key]) && (v.values[f.key] as unknown[]).length > 0
+      if (f.required && !has && stillUploading.some((u) => u.fieldKey === f.key)) {
+        form.setError(`values.${f.key}` as 'title', { message: 'issues.waitRequiredUpload' })
+        toast.warning(t('waitRequiredUpload'))
+        return
+      }
+    }
     try {
       const r = await api<{ code: string; number: number }>(`/api/projects/${projectKey}/issues`, {
         body: {
@@ -252,6 +270,11 @@ export function IssueForm({
           toast.warning(tAll('github.createFailed', { reason: errorMessage(ghErr, tAll) }), { duration: 10_000 })
         }
       }
+      // D66: file còn đang tải → tải tiếp nền rồi tự gắn vào bug vừa lưu
+      const savedIds = new Set(imageFields.flatMap((f) => (Array.isArray(v.values[f.key]) ? (v.values[f.key] as string[]) : [])))
+      const handed = handOffUploads(pendingUploads.current, { projectKey, number: r.number, code: r.code }, savedIds)
+      pendingUploads.current = []
+      if (handed) toast.info(t('uploadsContinue', { count: handed, code: r.code }), { duration: 8000 })
       // D61: bug đã lưu → bỏ nháp
       if (timer.current) clearTimeout(timer.current)
       timer.current = null
@@ -360,6 +383,9 @@ export function IssueForm({
             members={members}
             projectKey={projectKey}
             files={files}
+            onUploadsStarted={(ids) => {
+              pendingUploads.current = [...pendingUploads.current, ...ids]
+            }}
             onFilesAdded={(added) => {
               const at = Date.now()
               setFiles((prev) => ({

@@ -27,6 +27,8 @@ export type FieldInputProps = {
   projectKey?: string
   files?: Record<string, UploadedFile>
   onFilesAdded?: (files: UploadedFile[]) => void
+  /** D66: IMAGES — id các file trong hàng đợi tải nền do trường này bắt đầu */
+  onUploadsStarted?: (queueIds: string[]) => void
   autoFocus?: boolean
 }
 
@@ -278,6 +280,7 @@ function ImagesFieldInput(props: FieldInputProps) {
       invalid={props.invalid}
       onChange={(next) => props.onChange(next)}
       onFilesAdded={props.onFilesAdded}
+      onUploadsStarted={props.onUploadsStarted}
     />
   )
 }

@@ -8,7 +8,7 @@ import type { FieldLike, IssueValues } from '@/lib/fields/types'
 import { markIssueNotificationsRead } from './notifications'
 import { requireMember, type Actor } from '@/lib/permissions'
 import { buildSearchText } from '@/lib/search/search-text'
-import type { BulkUpdateInput, CreateIssueInput, UpdateIssueInput } from '@/lib/validators/issues'
+import type { AttachToIssueInput, BulkUpdateInput, CreateIssueInput, UpdateIssueInput } from '@/lib/validators/issues'
 import { fileUrl, pruneIssueAttachments } from './attachments'
 import { fieldsOf } from './fields'
 import { syncGithubStatus } from './github'
@@ -133,6 +133,54 @@ async function findIssue(projectId: string, number: number, opts: { includeDelet
   })
   if (!issue || (!opts.includeDeleted && issue.deletedAt)) throw AppError.notFound()
   return issue
+}
+
+/**
+ * D66 — tải file nền: bug đã lưu trước khi file tải xong → file xong thì gắn vào trường ảnh qua hàm này.
+ * Chỉ người tải file lên mới gắn được (file chưa gắn bug nào, cùng dự án); khoá dòng Issue (FOR UPDATE) để nhiều file
+ * xong cùng lúc không ghi đè nhau. Gắn lại file đã có → không đổi gì (gọi lại an toàn khi mạng chập chờn).
+ */
+export async function attachToIssue(actor: Actor, key: string, number: number, input: AttachToIssueInput) {
+  const { project } = await requireMember(actor, key, { write: true })
+  const issue = await findIssue(project.id, number)
+  const refs = await projectRefs(project.id)
+  const field = refs.activeFields.find((f) => f.key === input.fieldKey && f.type === 'IMAGES')
+  if (!field) throw AppError.validation({ fieldKey: { key: 'errors.notInOptions' } })
+
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Issue" WHERE id = ${issue.id} FOR UPDATE`
+    const fresh = await tx.issue.findUniqueOrThrow({ where: { id: issue.id }, select: { values: true, title: true, deletedAt: true } })
+    if (fresh.deletedAt) throw AppError.notFound()
+    const values = readValues(fresh.values)
+    const list = Array.isArray(values[field.key]) ? (values[field.key] as unknown[]).filter((x): x is string => typeof x === 'string') : []
+    if (list.includes(input.attachmentId)) return { count: list.length, changed: false }
+
+    const att = await tx.attachment.findFirst({
+      where: { id: input.attachmentId, projectId: project.id, postId: null, issueId: null, uploadedBy: actor.id },
+      select: { id: true },
+    })
+    if (!att) throw AppError.notFound()
+    if (list.length >= 50) throw AppError.validation({ [field.key]: { key: 'errors.tooManyFiles' } })
+
+    const next = { ...values, [field.key]: [...list, att.id] }
+    await tx.issue.update({
+      where: { id: issue.id },
+      data: {
+        values: next as Prisma.InputJsonValue,
+        searchText: buildSearchText(project.key, issue.number, fresh.title, refs.activeFields, next, { memberName: refs.memberName }),
+      },
+    })
+    await tx.attachment.update({ where: { id: att.id }, data: { issueId: issue.id, fieldKey: field.key } })
+    await tx.activity.create({
+      data: {
+        issueId: issue.id,
+        actorId: actor.id,
+        type: ACTIVITY.FIELD_CHANGED,
+        data: { field: field.key, label: field.label, type: field.type, from: null, to: null, fromCount: list.length, toCount: list.length + 1 },
+      },
+    })
+    return { count: list.length + 1, changed: true }
+  })
 }
 
 /** Chi tiết bug kèm attachments, comments, activities (SPEC §6). */

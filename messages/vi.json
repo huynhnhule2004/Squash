@@ -336,7 +336,8 @@
     "adminSelf": "Không thể làm thao tác này với chính tài khoản của bạn",
     "adminTargetIsAdmin": "Không khoá được super admin — bỏ email khỏi SUPERADMIN_EMAILS trước",
     "adminUserNotFound": "Chưa có tài khoản nào dùng email này",
-    "adminUserDisabled": "Tài khoản này đang bị khoá"
+    "adminUserDisabled": "Tài khoản này đang bị khoá",
+    "tooManyFiles": "Tối đa 50 file mỗi trường"
   },
   "issues": {
     "title": "Tiêu đề",
@@ -417,7 +418,12 @@
     "uploadLimit": "Ảnh png, jpg, gif, webp hoặc video mp4 — tối đa {mb}MB mỗi file. Video dài hơn: dán link vào ô Video (link).",
     "uploadProgress": "Đang tải lên",
     "uploadProgressMb": "{done} / {total} MB · {pct}%",
-    "uploadProcessing": "Đang xử lý…"
+    "uploadProcessing": "Đang xử lý…",
+    "uploadRetry": "Thử lại",
+    "uploadDismiss": "Bỏ file {name}",
+    "uploadFailed": "Tải lên lỗi: {reason}",
+    "uploadsContinue": "{count, plural, other {# file đang tải tiếp — xong sẽ tự gắn vào {code}. Có thể làm việc khác, chỉ cần không đóng tab.}}",
+    "waitRequiredUpload": "Trường ảnh bắt buộc còn đang tải — đợi tải xong rồi lưu."
   },
   "activity": {
     "CREATED": "{actor} đã tạo bug",
@@ -779,7 +785,7 @@
   "jobs": {
     "open": "Việc đang chạy nền",
     "openActive": "Việc đang chạy nền ({count} đang chạy)",
-    "title": "Import / Export",
+    "title": "Việc chạy nền",
     "empty": "Chưa có việc nào trong 24 giờ qua",
     "loadError": "Không tải được danh sách việc",
     "import": "Import",
@@ -805,7 +811,15 @@
     "exportFailed": "Export {project} lỗi",
     "exportQueued": "Đang chuẩn bị file export — bạn cứ làm việc khác, xong sẽ tự tải về",
     "exportedCount": "{count} bug",
-    "phase_images": "Đang lấy ảnh"
+    "phase_images": "Đang lấy ảnh",
+    "uploadsTitle": "Đang tải file lên",
+    "upload": "Tải lên",
+    "uploadProgress": "{done} / {total} MB · {pct}%",
+    "uploadAttaching": "Đang gắn vào bug…",
+    "uploadDone": "Đã gắn vào bug",
+    "uploadAttached": "Đã gắn {name} vào {code}",
+    "uploadFailedFor": "Chưa gắn được {name} vào {code}",
+    "retry": "Thử lại"
   },
   "admin": {
     "title": "Quản trị",

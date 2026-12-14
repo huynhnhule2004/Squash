@@ -28,3 +28,7 @@ export type BulkUpdateInput = z.infer<typeof bulkUpdateInput>
 export const commentInput = z.object({ body: z.string().trim().min(1).max(10000) })
 
 export const issueNumberSchema = z.coerce.number().int().positive().max(2_000_000_000)
+
+/** D66: gắn một file đã tải xong (nền) vào trường ảnh của bug đã lưu. */
+export const attachToIssueInput = z.object({ attachmentId: z.string().min(1).max(40), fieldKey: z.string().min(1).max(64) })
+export type AttachToIssueInput = z.infer<typeof attachToIssueInput>

@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ImagePlusIcon, Loader2Icon, PencilIcon, PlayIcon, XIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { api, errorMessage, uploadWithProgress } from '@/lib/client/api'
+import { api, errorMessage } from '@/lib/client/api'
+import { dismissUpload, enqueueUpload, retryUpload, useUploads } from '@/lib/client/upload-queue'
 import { cn } from '@/lib/utils'
 import { ImageAnnotator } from './image-annotator'
 
@@ -29,6 +30,7 @@ export function ImagesInput({
   onFilesAdded,
   disabled,
   invalid,
+  onUploadsStarted,
 }: {
   id: string
   projectKey?: string
@@ -39,12 +41,16 @@ export function ImagesInput({
   onFilesAdded?: (f: UploadedFile[]) => void
   disabled?: boolean
   invalid?: boolean
+  /** D66: báo form id các file (trong hàng đợi) do trường này bắt đầu tải — để lưu bug rồi tải tiếp nền */
+  onUploadsStarted?: (queueIds: string[]) => void
 }) {
   const t = useTranslations('issues')
   const tAll = useTranslations()
   const tClose = useTranslations('common')
-  // Tiến trình từng file đang tải: hiện thanh % + MB để người dùng biết tới đâu (video lớn mất vài chục giây)
-  const [uploading, setUploading] = useState<{ key: string; name: string; loaded: number; total: number }[]>([])
+  // D65/D66: tiến trình từng file (hàng đợi dùng chung) — trường này chỉ hiện file nó bắt đầu và chưa chuyển cho bug đã lưu
+  const queue = useUploads()
+  const [mine, setMine] = useState<string[]>([])
+  const uploading = queue.filter((u) => mine.includes(u.id) && !u.target && u.status !== 'done')
   const [dragOver, setDragOver] = useState(false)
   const [preview, setPreview] = useState<UploadedFile | null>(null)
   const [annotating, setAnnotating] = useState<UploadedFile | null>(null)
@@ -65,35 +71,23 @@ export function ImagesInput({
         else ok.push(f)
       }
       if (!ok.length) return
-      const batch = Date.now()
-      setUploading((list) => [...list, ...ok.map((f, i) => ({ key: `${batch}-${i}`, name: f.name || 'file', loaded: 0, total: f.size }))])
-      const added: UploadedFile[] = []
-      await Promise.all(
-        ok.map(async (f, i) => {
-          const key = `${batch}-${i}`
-          const fd = new FormData()
-          const name = f.name && f.name !== 'image.png' ? f.name : `paste-${Date.now()}-${i}.${f.type.split('/')[1] ?? 'png'}`
-          fd.append('file', f, name)
-          fd.append('projectKey', projectKey)
-          fd.append('fieldKey', fieldKey)
-          try {
-            const r = await uploadWithProgress<UploadedFile>('/api/uploads', fd, (loaded, total) =>
-              setUploading((list) => list.map((u) => (u.key === key ? { ...u, loaded: Math.min(loaded, f.size), total: f.size || total } : u))),
-            )
-            added.push(r)
-          } catch (e) {
-            toast.error(`${f.name || 'file'}: ${errorMessage(e, tAll)}`)
-          } finally {
-            setUploading((list) => list.filter((u) => u.key !== key))
-          }
-        }),
-      )
-      if (added.length) {
-        onFilesAdded?.(added)
-        onChange([...valueRef.current, ...added.map((a) => a.id)])
-      }
+      const ids = ok.map((f, i) => {
+        const name = f.name && f.name !== 'image.png' ? f.name : `paste-${Date.now()}-${i}.${f.type.split('/')[1] ?? 'png'}`
+        return enqueueUpload({
+          projectKey,
+          fieldKey,
+          file: f,
+          name,
+          onUploaded: (r) => {
+            onFilesAdded?.([r])
+            onChange([...valueRef.current, r.id])
+          },
+        })
+      })
+      setMine((m) => [...m, ...ids])
+      onUploadsStarted?.(ids)
     },
-    [projectKey, disabled, fieldKey, onChange, onFilesAdded, t, tAll],
+    [projectKey, disabled, fieldKey, onChange, onFilesAdded, onUploadsStarted, t],
   )
 
   // Dán ảnh: bắt sự kiện paste trên vùng của trường (focus vào vùng) — form log bug cũng chuyển paste toàn cục vào đây.
@@ -174,8 +168,8 @@ export function ImagesInput({
           disabled && 'cursor-not-allowed opacity-50',
         )}
       >
-        {uploading.length > 0 ? <Loader2Icon className="size-4 animate-spin" /> : <ImagePlusIcon className="size-4" />}
-        {uploading.length > 0 ? t('uploading', { count: uploading.length }) : t('dropHint')}
+        {uploading.some((u) => u.status !== 'error') ? <Loader2Icon className="size-4 animate-spin" /> : <ImagePlusIcon className="size-4" />}
+        {t('dropHint')}
         <input
           ref={inputRef}
           type="file"
@@ -193,24 +187,50 @@ export function ImagesInput({
         <ul className="grid gap-1.5" aria-label={t('uploadProgress')}>
           {uploading.map((u) => {
             const pct = u.total ? Math.round((u.loaded / u.total) * 100) : 0
+            const failed = u.status === 'error'
             return (
-              <li key={u.key} className="grid gap-1 rounded-md border bg-muted/40 px-2.5 py-1.5 text-xs">
+              <li key={u.id} className={cn('grid gap-1 rounded-md border bg-muted/40 px-2.5 py-1.5 text-xs', failed && 'border-destructive/50')}>
                 <div className="flex min-w-0 items-center justify-between gap-2">
                   <span className="min-w-0 truncate">{u.name}</span>
-                  <span className="shrink-0 tabular-nums text-muted-foreground">
-                    {pct < 100 ? t('uploadProgressMb', { done: mb(u.loaded), total: mb(u.total), pct }) : t('uploadProcessing')}
-                  </span>
+                  {failed ? (
+                    <span className="flex shrink-0 items-center gap-1">
+                      <button type="button" className="rounded px-1.5 py-0.5 font-medium text-primary hover:bg-accent" onClick={() => retryUpload(u.id)}>
+                        {t('uploadRetry')}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t('uploadDismiss', { name: u.name })}
+                        className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                        onClick={() => {
+                          dismissUpload(u.id)
+                          setMine((m) => m.filter((x) => x !== u.id))
+                        }}
+                      >
+                        <XIcon className="size-3.5" />
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                      {pct < 100 ? t('uploadProgressMb', { done: mb(u.loaded), total: mb(u.total), pct }) : t('uploadProcessing')}
+                    </span>
+                  )}
                 </div>
-                <div
-                  role="progressbar"
-                  aria-label={u.name}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={pct}
-                  className="h-1.5 overflow-hidden rounded-full bg-muted"
-                >
-                  <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${pct}%` }} />
-                </div>
+                {failed ? (
+                  <p className="text-destructive" role="alert">
+                    {t('uploadFailed', { reason: errorMessage(u.error, tAll) })}
+                  </p>
+                ) : (
+                  <div
+                    role="progressbar"
+                    aria-label={u.name}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={pct}
+                    className="h-1.5 overflow-hidden rounded-full bg-muted"
+                  >
+                    <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${pct}%` }} />
+                  </div>
+                )}
               </li>
             )
           })}

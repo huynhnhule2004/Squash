@@ -27,6 +27,10 @@ export const updateProjectInput = z.object({
 })
 export type UpdateProjectInput = z.infer<typeof updateProjectInput>
 
+/** D64: xoá vĩnh viễn — gõ lại mã dự án để xác nhận. */
+export const deleteProjectInput = z.object({ confirmKey: z.string().trim().min(1).max(10) })
+export type DeleteProjectInput = z.infer<typeof deleteProjectInput>
+
 export const roleSchema = z.enum(['OWNER', 'MEMBER'])
 
 export const inviteMemberInput = z.object({ email: emailSchema, role: roleSchema.default('MEMBER') })

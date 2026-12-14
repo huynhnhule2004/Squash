@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpenIcon, ChevronDownIcon, FileUpIcon, HomeIcon, ListIcon, PlusIcon, SearchIcon, SettingsIcon, UsersIcon } from 'lucide-react'
+import { ProjectMenu } from '@/components/projects/project-menu'
 import { api } from '@/lib/client/api'
 import { normalizeVi } from '@/lib/search/normalize'
 import { cn } from '@/lib/utils'
@@ -219,11 +220,22 @@ export function SidebarNav({ projects, onNavigate }: { projects: SidebarProject[
                 data-testid="project-nav"
               >
                 {filtered.map((p) => (
-                  <NavLink key={p.id} href={`/p/${p.key}`} active={p.key === currentKey} onNavigate={onNavigate} title={`${p.name} · ${p.key}`}>
-                    <ProjectAvatar name={p.name} projectKey={p.key} />
-                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{p.key}</span>
-                  </NavLink>
+                  <div key={p.id} className="group/proj relative min-w-0">
+                    <NavLink href={`/p/${p.key}`} active={p.key === currentKey} onNavigate={onNavigate} title={`${p.name} · ${p.key}`}>
+                      <ProjectAvatar name={p.name} projectKey={p.key} />
+                      <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                      <span
+                        className={cn(
+                          'shrink-0 font-mono text-[11px] text-muted-foreground',
+                          p.role === 'OWNER' && 'group-focus-within/proj:invisible group-hover/proj:invisible coarse:invisible',
+                        )}
+                      >
+                        {p.key}
+                      </span>
+                    </NavLink>
+                    {/* D64: Owner — menu Cài đặt / Đóng / Xoá, hiện khi rê chuột (luôn hiện trên màn cảm ứng) */}
+                    {p.role === 'OWNER' && <ProjectMenu projectKey={p.key} name={p.name} onNavigate={onNavigate} />}
+                  </div>
                 ))}
               </div>
             )}

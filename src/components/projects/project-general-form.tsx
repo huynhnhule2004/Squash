@@ -4,8 +4,9 @@ import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { ArchiveIcon, ArchiveRestoreIcon } from 'lucide-react'
+import { ArchiveIcon, ArchiveRestoreIcon, Trash2Icon } from 'lucide-react'
 import { Confirm } from '@/components/common/confirm'
+import { DeleteProjectDialog } from '@/components/projects/delete-project-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -99,6 +100,27 @@ export function ProjectGeneralForm({
           )}
         </div>
       </section>
+
+      <DeleteProjectSection projectKey={projectKey} name={name} />
     </div>
+  )
+}
+
+/** D64: khối xoá vĩnh viễn ở cuối trang Cài đặt → Chung. */
+function DeleteProjectSection({ projectKey, name }: { projectKey: string; name: string }) {
+  const t = useTranslations('projects')
+  const [open, setOpen] = useState(false)
+  return (
+    <section className="grid gap-2 rounded-lg border border-destructive/40 bg-card p-4">
+      <h2 className="font-medium text-destructive">{t('deleteTitle')}</h2>
+      <p className="text-sm text-muted-foreground">{t('deleteDescription')}</p>
+      <p className="text-sm text-muted-foreground">{t('closedHint')}</p>
+      <div>
+        <Button variant="destructive" onClick={() => setOpen(true)}>
+          <Trash2Icon /> {t('deleteButton')}
+        </Button>
+      </div>
+      <DeleteProjectDialog projectKey={projectKey} name={name} open={open} onOpenChange={setOpen} />
+    </section>
   )
 }

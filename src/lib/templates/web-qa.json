@@ -28,6 +28,7 @@
     { "key": "expected_result", "label": { "vi": "Expected result", "en": "Expected result" }, "type": "TEXTAREA", "required": true, "showInList": false },
     { "key": "actual_result", "label": { "vi": "Actual result", "en": "Actual result" }, "type": "TEXTAREA", "required": true, "showInList": false },
     { "key": "evidence", "label": { "vi": "Evidence", "en": "Evidence" }, "type": "IMAGES", "showInList": false },
+    { "key": "video_link", "label": { "vi": "Video (link)", "en": "Video (link)" }, "type": "URL", "showInList": false, "helpText": { "vi": "Dán link video tái hiện lỗi (Google Drive, YouTube, Loom…) — video không tải lên Squash", "en": "Paste a link to the repro video (Google Drive, YouTube, Loom…) — videos are not uploaded to Squash" } },
     { "key": "test_environment", "label": { "vi": "Test environment", "en": "Test environment" }, "type": "TEXT", "rememberValue": true, "showInList": false },
     {
       "key": "priority",

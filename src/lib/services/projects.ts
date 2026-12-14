@@ -2,7 +2,8 @@ import 'server-only'
 import { prisma } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { requireMember, requireOwner, type Actor } from '@/lib/permissions'
-import type { CreateProjectInput, UpdateProjectInput } from '@/lib/validators/projects'
+import { storage } from '@/lib/storage'
+import type { CreateProjectInput, DeleteProjectInput, UpdateProjectInput } from '@/lib/validators/projects'
 import { applyTemplate, builtinTemplate, templateOfProject } from './templates'
 
 /** Dự án user đang tham gia (chưa archive), cho sidebar. */
@@ -144,6 +145,40 @@ export async function updateProject(actor: Actor, key: string, input: UpdateProj
 
 export async function archiveProject(actor: Actor, key: string) {
   return updateProject(actor, key, { archived: true })
+}
+
+/**
+ * D64 — xoá vĩnh viễn dự án: chỉ Owner, phải gõ lại đúng mã dự án; không được xoá khi đang có import / export chạy.
+ * Xoá DB theo thứ tự (Issue trước — Issue.statusId là RESTRICT), rồi xoá file (ảnh, video, file import, export) khỏi storage.
+ * File xoá sau khi DB đã commit: lỗi giữa chừng chỉ để lại file mồ côi, không để lại bug trỏ tới file đã mất.
+ */
+export async function deleteProject(actor: Actor, key: string, input: DeleteProjectInput) {
+  const { project } = await requireOwner(actor, key)
+  if (input.confirmKey.trim().toUpperCase() !== project.key) {
+    throw new AppError('VALIDATION', 'projects.deleteKeyMismatch', undefined, { confirmKey: { key: 'projects.deleteKeyMismatch' } })
+  }
+  const running = await prisma.backgroundJob.count({ where: { projectId: project.id, status: { in: ['QUEUED', 'RUNNING'] } } })
+  if (running) throw new AppError('CONFLICT', 'projects.deleteJobRunning')
+
+  const [attachments, importFiles, jobs] = await Promise.all([
+    prisma.attachment.findMany({ where: { projectId: project.id }, select: { storageKey: true } }),
+    prisma.importFile.findMany({ where: { projectId: project.id }, select: { storageKey: true } }),
+    prisma.backgroundJob.findMany({ where: { projectId: project.id, type: 'EXPORT' }, select: { result: true } }),
+  ])
+  const keys = [
+    ...attachments.map((a) => a.storageKey),
+    ...importFiles.map((f) => f.storageKey),
+    ...jobs.map((j) => (j.result as { storageKey?: unknown } | null)?.storageKey).filter((k): k is string => typeof k === 'string'),
+  ]
+
+  await prisma.$transaction(async (tx) => {
+    await tx.issue.deleteMany({ where: { projectId: project.id } })
+    await tx.project.delete({ where: { id: project.id } })
+  })
+  let failed = 0
+  for (const k of keys) await storage().delete(k).catch(() => failed++)
+  if (failed) console.error(`[squash] xoá dự án ${project.key}: ${failed} file không xoá được khỏi storage`)
+  return { key: project.key, files: keys.length }
 }
 
 /**

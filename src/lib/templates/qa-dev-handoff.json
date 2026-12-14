@@ -20,6 +20,7 @@
     { "key": "tai_lieu_nguon", "label": { "vi": "Tài liệu nguồn", "en": "Source document" }, "type": "TEXT", "showInList": false },
     { "key": "ket_qua_mong_doi", "label": { "vi": "Kết quả mong đợi", "en": "Expected result" }, "type": "TEXTAREA", "required": true, "showInList": false },
     { "key": "ket_qua_thuc_te", "label": { "vi": "Kết quả thực tế", "en": "Actual result" }, "type": "TEXTAREA", "required": true, "showInList": false },
+    { "key": "video_link", "label": { "vi": "Video (link)", "en": "Video (link)" }, "type": "URL", "showInList": false, "helpText": { "vi": "Dán link video tái hiện lỗi (Google Drive, YouTube, Loom…) — video không tải lên Squash", "en": "Paste a link to the repro video (Google Drive, YouTube, Loom…) — videos are not uploaded to Squash" } },
     {
       "key": "severity",
       "label": { "vi": "Mức độ (Severity)", "en": "Severity" },

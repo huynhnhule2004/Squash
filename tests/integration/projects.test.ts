@@ -1,9 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '@/lib/db'
+import * as comments from '@/lib/services/comments'
 import * as fields from '@/lib/services/fields'
 import * as issues from '@/lib/services/issues'
 import * as issueList from '@/lib/services/issue-list'
 import * as members from '@/lib/services/members'
+import { uploadAttachment } from '@/lib/services/attachments'
+import { storage } from '@/lib/storage'
 import * as projects from '@/lib/services/projects'
 import * as statuses from '@/lib/services/statuses'
 import * as templates from '@/lib/services/templates'
@@ -13,11 +16,12 @@ beforeEach(resetDb)
 afterAll(() => prisma.$disconnect())
 
 describe('projects.createProject', () => {
-  it('từ template A (web-qa) có đủ 14 trường + 8 trạng thái, New mặc định', async () => {
+  it('từ template A (web-qa) có đủ 15 trường (có Video link — D64) + 8 trạng thái, New mặc định', async () => {
     const owner = await makeUser()
     const p = await projects.createProject(owner, { name: 'OV Friends', key: 'OVF', templateId: 'web-qa' }, 'vi')
     const t = await fields.getTemplate(owner, 'OVF')
-    expect(t.fields).toHaveLength(14)
+    expect(t.fields).toHaveLength(15)
+    expect(t.fields.find((f) => f.key === 'video_link')).toMatchObject({ type: 'URL', required: false })
     expect(t.fields.map((f) => f.label)).toContain('Steps to reproduce')
     expect(t.fields.find((f) => f.key === 'priority')?.options.map((o) => o.value)).toEqual([
       'Low',
@@ -196,6 +200,66 @@ describe('archive (D10)', () => {
   })
 })
 
+describe('xoá vĩnh viễn dự án (D64)', () => {
+  const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  )
+
+  it('Owner gõ đúng mã → xoá hết bug, bình luận, thành viên, file; dự án khác không bị ảnh hưởng', async () => {
+    const owner = await makeUser()
+    const member = await makeUser()
+    const p = await makeProject(owner, { key: 'OVF', template: 'web-qa' })
+    await makeProject(owner, { key: 'KEEP' })
+    await addMember(p, member)
+    const up = await uploadAttachment(owner, { projectKey: 'OVF', fieldKey: 'evidence', fileName: 'a.png', data: PNG })
+    const values = {
+      screen: 'Register',
+      steps_to_reproduce: 'B1',
+      expected_result: 'OK',
+      actual_result: 'Lỗi',
+      priority: 'Low',
+      type: 'Bug',
+      evidence: [up.id],
+      video_link: 'https://drive.google.com/file/d/abc/view',
+    }
+    const bug = await issues.createIssue(owner, 'OVF', { title: 'Có ảnh', values })
+    await comments.addComment(owner, 'OVF', bug.number, 'bình luận')
+    const row = await prisma.attachment.findUniqueOrThrow({ where: { id: up.id } })
+    expect(await storage().get(row.storageKey)).not.toBeNull()
+
+    await expect(projects.deleteProject(owner, 'OVF', { confirmKey: 'OVX' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    const r = await projects.deleteProject(owner, 'OVF', { confirmKey: 'ovf' })
+    expect(r).toEqual({ key: 'OVF', files: 1 })
+
+    expect(await prisma.project.findUnique({ where: { key: 'OVF' } })).toBeNull()
+    expect(await prisma.issue.count({ where: { projectId: p.id } })).toBe(0)
+    expect(await prisma.comment.count({ where: { issueId: bug.id } })).toBe(0)
+    expect(await prisma.projectMember.count({ where: { projectId: p.id } })).toBe(0)
+    expect(await prisma.attachment.count({ where: { projectId: p.id } })).toBe(0)
+    expect(await storage().get(row.storageKey)).toBeNull()
+    expect(await prisma.project.findUnique({ where: { key: 'KEEP' } })).not.toBeNull()
+    expect(await prisma.user.count({ where: { id: { in: [owner.id, member.id] } } })).toBe(2)
+    // mã dự án dùng lại được
+    await expect(makeProject(owner, { key: 'OVF' })).resolves.toBeTruthy()
+  })
+
+  it('Member → FORBIDDEN; người ngoài → NOT_FOUND; đang có import / export chạy → CONFLICT; dự án đã đóng vẫn xoá được', async () => {
+    const owner = await makeUser()
+    const member = await makeUser()
+    const stranger = await makeUser()
+    const p = await makeProject(owner, { key: 'OVF' })
+    await addMember(p, member)
+    await expect(projects.deleteProject(member, 'OVF', { confirmKey: 'OVF' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(projects.deleteProject(stranger, 'OVF', { confirmKey: 'OVF' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const job = await prisma.backgroundJob.create({ data: { type: 'EXPORT', projectId: p.id, userId: owner.id, input: {} } })
+    await expect(projects.deleteProject(owner, 'OVF', { confirmKey: 'OVF' })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await prisma.backgroundJob.update({ where: { id: job.id }, data: { status: 'DONE' } })
+    await projects.archiveProject(owner, 'OVF')
+    await expect(projects.deleteProject(owner, 'OVF', { confirmKey: 'OVF' })).resolves.toMatchObject({ key: 'OVF' })
+  })
+})
+
 describe('fields', () => {
   const base = { required: false, showInList: true, rememberValue: false }
 
@@ -280,9 +344,9 @@ describe('template JSON (D12)', () => {
     await makeProject(owner, { key: 'SRC', template: 'web-qa' })
     await makeProject(owner, { key: 'DST', template: 'bug-report' })
     const json = await templates.exportTemplate(owner, 'SRC')
-    expect(json.fields).toHaveLength(14)
+    expect(json.fields).toHaveLength(15)
     const r = await templates.importTemplate(owner, 'DST', JSON.parse(JSON.stringify(json)), 'vi')
-    expect(r.skippedFields.sort()).toEqual(['actual_result', 'evidence', 'expected_result', 'test_date'])
+    expect(r.skippedFields.sort()).toEqual(['actual_result', 'evidence', 'expected_result', 'test_date', 'video_link'])
     expect(r.addedFields).toContain('priority')
     expect(r.addedStatuses).toEqual(["Won't fix"])
     await expect(templates.importTemplate(owner, 'DST', { foo: 1 }, 'vi')).rejects.toMatchObject({ code: 'VALIDATION' })

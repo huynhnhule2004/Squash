@@ -33,6 +33,7 @@
     { "key": "data_url", "label": { "vi": "Data (URL)", "en": "Data (URL)" }, "type": "URL", "showInList": false },
     { "key": "test_date", "label": { "vi": "Test date", "en": "Test date" }, "type": "DATE" },
     { "key": "evidence", "label": { "vi": "Evidence", "en": "Evidence" }, "type": "IMAGES", "required": true, "showInList": false },
+    { "key": "video_link", "label": { "vi": "Video (link)", "en": "Video (link)" }, "type": "URL", "showInList": false, "helpText": { "vi": "Dán link video tái hiện lỗi (Google Drive, YouTube, Loom…) — video không tải lên Squash", "en": "Paste a link to the repro video (Google Drive, YouTube, Loom…) — videos are not uploaded to Squash" } },
     {
       "key": "status_note",
       "label": { "vi": "Status note", "en": "Status note" },

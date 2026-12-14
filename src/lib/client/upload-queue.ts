@@ -11,6 +11,14 @@ export type UploadedFile = { id: string; url: string; fileName: string; mimeType
 
 export type UploadTarget = { projectKey: string; number: number; code: string }
 
+/** Lỗi mà gửi lại y nguyên chắc chắn vẫn lỗi (sai định dạng, quá lớn, không có quyền…) → không hiện "Thử lại". */
+export function canRetryUpload(u: Pick<UploadItem, 'error'>) {
+  const e = u.error
+  if (!(e instanceof ApiError)) return true
+  if (e.code === 'NETWORK' || e.status === 0 || e.status === 408 || e.status === 429) return true
+  return e.status >= 500
+}
+
 export type UploadItem = {
   id: string
   projectKey: string

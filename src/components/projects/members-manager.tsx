@@ -1,6 +1,7 @@
 'use client'
 
 import { useFormatter, useTranslations } from 'next-intl'
+import { initials } from '@/lib/initials'
 import { useRouter } from 'next/navigation'
 import { useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
@@ -20,14 +21,6 @@ type Role = 'OWNER' | 'MEMBER'
 type Member = { id: string; name: string; email: string; image: string | null; role: Role; joinedAt: string }
 type Invite = { id: string; email: string; role: Role }
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(-2)
-    .map((w) => w[0]?.toUpperCase())
-    .join('')
-}
 
 export function MembersManager({
   projectKey,
@@ -36,6 +29,7 @@ export function MembersManager({
   members,
   pendingInvites,
   awaitingApproval,
+  now,
 }: {
   projectKey: string
   currentUserId: string
@@ -43,6 +37,8 @@ export function MembersManager({
   members: Member[]
   pendingInvites: Invite[]
   awaitingApproval: (Invite & { claimedName: string })[]
+  /** mốc giờ của server — server và trình duyệt cùng ra "3 phút trước", tránh lệch hydration (React #418) */
+  now: string
 }) {
   const t = useTranslations('members')
   const tAll = useTranslations()
@@ -169,7 +165,7 @@ export function MembersManager({
                   {m.name} {m.id === currentUserId && <span className="text-muted-foreground">({t('you')})</span>}
                 </div>
                 <div className="truncate text-xs text-muted-foreground">
-                  {m.email} · {t('joined', { time: format.relativeTime(new Date(m.joinedAt)) })}
+                  {m.email} · {t('joined', { time: format.relativeTime(new Date(m.joinedAt), new Date(now)) })}
                 </div>
               </div>
               {canManage ? (

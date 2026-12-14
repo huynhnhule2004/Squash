@@ -1,15 +1,11 @@
 import type { CSSProperties } from 'react'
 import { badgeVars } from '@/lib/color-badge'
 import { cn } from '@/lib/utils'
+import { initials } from '@/lib/initials'
 
 const PALETTE = ['#2563eb', '#059669', '#db2777', '#9333ea', '#ea580c', '#0891b2', '#ca8a04', '#4f46e5', '#dc2626', '#65a30d']
 
-export function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (!parts.length) return '?'
-  const s = parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[parts.length - 1][0]
-  return s.toLocaleUpperCase('vi')
-}
+export { initials }
 
 function colorOf(seed: string) {
   let h = 0

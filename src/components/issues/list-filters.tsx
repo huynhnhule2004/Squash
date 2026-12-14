@@ -64,7 +64,7 @@ export function ListToolbar({
   const reportedOn = reporters.length === 1 && reporters[0] === 'me'
 
   return (
-    <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:thin] sm:-mx-1 sm:px-1">
+    <div className="flex min-w-0 items-center gap-2 overflow-x-auto py-0.5 [scrollbar-width:thin] sm:-mx-1 sm:px-1">
       <form
         className="relative w-52 shrink-0 xl:w-60"
         onSubmit={(e) => {

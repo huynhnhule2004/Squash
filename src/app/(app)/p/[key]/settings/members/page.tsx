@@ -17,6 +17,7 @@ export default async function MembersPage({ params }: PageProps<'/p/[key]/settin
     <MembersManager
       projectKey={ctx.project.key}
       currentUserId={ctx.user.id}
+      now={new Date().toISOString()}
       canManage={ctx.isOwner && !ctx.readOnly}
       members={data.members.map((m) => ({ ...m, joinedAt: m.joinedAt.toISOString() }))}
       pendingInvites={data.pendingInvites.map((i) => ({ id: i.id, email: i.email, role: i.role }))}

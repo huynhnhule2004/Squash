@@ -133,7 +133,7 @@ export function TemplateBuilder({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="grid content-start gap-4">
+        <div className="grid min-w-0 grid-cols-1 content-start gap-4">
           <section className="grid gap-2">
             <h2 className="text-sm font-medium text-muted-foreground">{t('systemFields')}</h2>
             <ul className="divide-y rounded-lg border bg-card">
@@ -204,15 +204,15 @@ export function TemplateBuilder({
           </section>
 
           {archived.length > 0 && (
-            <section className="grid gap-2">
+            <section className="grid min-w-0 grid-cols-1 gap-2">
               <h2 className="text-sm font-medium text-muted-foreground">{t('archivedFields')}</h2>
-              <ul className="divide-y rounded-lg border bg-muted/30">
+              <ul className="min-w-0 divide-y rounded-lg border bg-muted/30">
                 {archived.map((f) => (
                   <li key={f.id} className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
-                    <span className="truncate">{f.label}</span>
-                    <span className="font-mono text-xs">{f.key}</span>
+                    <span className="min-w-0 truncate">{f.label}</span>
+                    <span className="min-w-0 truncate font-mono text-xs">{f.key}</span>
                     {!readOnly && (
-                      <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setArchived(f, false)}>
+                      <Button size="sm" variant="ghost" className="ml-auto shrink-0" onClick={() => setArchived(f, false)}>
                         <ArchiveRestoreIcon /> {t('restore')}
                       </Button>
                     )}
@@ -223,7 +223,7 @@ export function TemplateBuilder({
           )}
         </div>
 
-        <section className="grid content-start gap-2" aria-label={t('preview')}>
+        <section className="grid min-w-0 content-start gap-2" aria-label={t('preview')}>
           <h2 className="text-sm font-medium text-muted-foreground">{t('preview')}</h2>
           <div className="grid gap-4 rounded-lg border bg-card p-4 lg:sticky lg:top-4">
             <FieldRow field={{ label: tAll('issues.title'), required: true }} htmlFor="pv-title">

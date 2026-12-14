@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { api, errorMessage } from '@/lib/client/api'
 import { JOBS_EVENT, downloadFile, takeAutoDownload, type JobDto } from '@/lib/client/jobs'
 import { isActive, isIndeterminate, jobPercent } from '@/lib/jobs/progress'
-import { type UploadItem, dismissUpload, retryUpload, useUploads } from '@/lib/client/upload-queue'
+import { type UploadItem, canRetryUpload, dismissUpload, retryUpload, useUploads } from '@/lib/client/upload-queue'
 import { cn } from '@/lib/utils'
 
 const FAST_MS = 1500
@@ -45,10 +45,12 @@ export function JobsIndicator() {
       }
       for (const j of list) {
         const was = before.get(j.id)
-        if (!was || !isActive({ status: was }) || isActive(j)) continue
+        // Export nhỏ có thể xong trước lần hỏi đầu tiên → chưa từng thấy "đang chạy". Vẫn tự tải nếu tab này đã bắt đầu nó.
+        const quickExport = !was && j.status === 'DONE' && j.type === 'EXPORT' && !!j.exportResult && takeAutoDownload(j.id)
+        if (!quickExport && (!was || !isActive({ status: was }) || isActive(j))) continue
         const project = j.project.name
         if (j.status === 'DONE' && j.type === 'EXPORT' && j.exportResult) {
-          const auto = takeAutoDownload(j.id)
+          const auto = quickExport || takeAutoDownload(j.id)
           if (auto) downloadFile(j.exportResult.downloadUrl)
           toast.success(t('exportReady', { project, count: j.exportResult.count }), {
             action: auto ? undefined : { label: t('download'), onClick: () => downloadFile(j.exportResult!.downloadUrl) },
@@ -238,7 +240,7 @@ function useUploadAnnouncements(uploads: UploadItem[]) {
         toast.error(t('uploadFailedFor', { name: u.name, code: u.target.code }), {
           description: errorMessage(u.error, tAll),
           duration: 15_000,
-          action: { label: t('retry'), onClick: () => retryUpload(u.id) },
+          action: canRetryUpload(u) ? { label: t('retry'), onClick: () => retryUpload(u.id) } : undefined,
         })
       }
     }
@@ -274,7 +276,7 @@ function UploadRow({ item: u, onNavigate }: { item: UploadItem; onNavigate: () =
           </span>
           <span className={cn('text-xs break-words', u.status === 'error' ? 'text-destructive' : 'text-muted-foreground')}>{status}</span>
         </span>
-        {u.status === 'error' && (
+        {u.status === 'error' && canRetryUpload(u) && (
           <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => retryUpload(u.id)}>
             <RotateCcwIcon /> {t('retry')}
           </Button>

@@ -329,7 +329,21 @@ export function IssueForm({
     if (submitting.current) return
     submitting.current = true
     try {
-      await form.handleSubmit((v) => save(v, mode))(e)
+      await form.handleSubmit(
+        (v) => save(v, mode),
+        (errs) => {
+          const valueErrs = (errs.values ?? {}) as Record<string, unknown>
+          // D66: zod báo "Bắt buộc nhập" cho trường ảnh mà file còn đang tải → đổi thành "đợi tải xong" cho dễ hiểu
+          const uploading = getUploads().filter((u) => pendingUploads.current.includes(u.id) && !u.result && u.status !== 'error')
+          let waiting = false
+          for (const f of imageFields) {
+            if (!f.required || !valueErrs[f.key] || !uploading.some((u) => u.fieldKey === f.key)) continue
+            form.setError(`values.${f.key}` as 'title', { message: 'issues.waitRequiredUpload' })
+            waiting = true
+          }
+          if (waiting) toast.warning(t('waitRequiredUpload'))
+        },
+      )(e)
     } finally {
       submitting.current = false
     }

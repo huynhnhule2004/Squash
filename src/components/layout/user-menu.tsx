@@ -1,6 +1,7 @@
 'use client'
 
 import { useLocale, useTranslations } from 'next-intl'
+import { initials } from '@/lib/initials'
 import Link from 'next/link'
 import { useTheme } from 'next-themes'
 import { useRouter } from 'next/navigation'
@@ -26,14 +27,6 @@ import { clearAllDrafts } from '@/lib/client/issue-draft'
 import { setUserLocale } from '@/i18n/actions'
 import { locales } from '@/i18n/config'
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(-2)
-    .map((w) => w[0]?.toUpperCase())
-    .join('')
-}
 
 export function UserMenu({
   user,

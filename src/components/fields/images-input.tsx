@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 import { ImagePlusIcon, Loader2Icon, PencilIcon, PlayIcon, XIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { api, errorMessage } from '@/lib/client/api'
-import { dismissUpload, enqueueUpload, retryUpload, useUploads } from '@/lib/client/upload-queue'
+import { canRetryUpload, dismissUpload, enqueueUpload, retryUpload, useUploads } from '@/lib/client/upload-queue'
 import { cn } from '@/lib/utils'
 import { ImageAnnotator } from './image-annotator'
 
@@ -194,9 +194,11 @@ export function ImagesInput({
                   <span className="min-w-0 truncate">{u.name}</span>
                   {failed ? (
                     <span className="flex shrink-0 items-center gap-1">
-                      <button type="button" className="rounded px-1.5 py-0.5 font-medium text-primary hover:bg-accent" onClick={() => retryUpload(u.id)}>
-                        {t('uploadRetry')}
-                      </button>
+                      {canRetryUpload(u) && (
+                        <button type="button" className="rounded px-1.5 py-0.5 font-medium text-primary hover:bg-accent" onClick={() => retryUpload(u.id)}>
+                          {t('uploadRetry')}
+                        </button>
+                      )}
                       <button
                         type="button"
                         aria-label={t('uploadDismiss', { name: u.name })}

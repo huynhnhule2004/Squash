@@ -50,7 +50,43 @@ export async function api<T = unknown>(
 export function errorMessage(e: unknown, t: (key: string) => string): string {
   if (e instanceof ApiError) {
     if (e.code === 'NETWORK') return t('errors.network')
+    if (e.message === 'errors.payloadTooLarge') return t('errors.payloadTooLarge')
     return e.message || t('errors.internal')
   }
   return t('errors.internal')
+}
+
+/**
+ * Tải file lên có báo tiến trình (fetch chưa báo được tiến trình upload → dùng XMLHttpRequest).
+ * Lỗi trả về giống `api()` (ApiError có code + message đã dịch) để `errorMessage` dùng chung.
+ */
+export function uploadWithProgress<T = unknown>(
+  path: string,
+  formData: FormData,
+  onProgress: (loaded: number, total: number) => void,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', path)
+    xhr.withCredentials = true
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded, e.total)
+    }
+    xhr.onerror = () => reject(new ApiError(0, 'NETWORK', ''))
+    xhr.onabort = () => reject(new ApiError(0, 'NETWORK', ''))
+    xhr.onload = () => {
+      let data: unknown = undefined
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : undefined
+      } catch {
+        data = undefined
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data as T)
+      const err = (data as { error?: { code?: string; message?: string; fields?: Record<string, string>; details?: Record<string, unknown> } })?.error
+      // proxy (nginx) chặn file quá lớn bằng 413 HTML, không có JSON
+      const code = err?.code ?? (xhr.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'INTERNAL')
+      reject(new ApiError(xhr.status, code, err?.message ?? (code === 'PAYLOAD_TOO_LARGE' ? 'errors.payloadTooLarge' : ''), err?.fields, err?.details))
+    }
+    xhr.send(formData)
+  })
 }

@@ -413,7 +413,11 @@
     "draftRestored": "Restored your unsaved draft ({time}).",
     "draftDiscard": "Discard draft",
     "draftDiscardTitle": "Discard draft?",
-    "draftDiscardDesc": "What you've entered will be cleared and the form reset."
+    "draftDiscardDesc": "What you've entered will be cleared and the form reset.",
+    "uploadLimit": "png, jpg, gif, webp images or mp4 video — up to {mb}MB per file. Longer videos: paste a link into the Video (link) field.",
+    "uploadProgress": "Uploading",
+    "uploadProgressMb": "{done} / {total} MB · {pct}%",
+    "uploadProcessing": "Processing…"
   },
   "activity": {
     "CREATED": "{actor} created the bug",

@@ -1,12 +1,13 @@
 'use client'
 
 // Trường IMAGES (SPEC §4.4): dán Ctrl+V, kéo thả hoặc chọn file; png/jpg/gif/webp/mp4 ≤ 20MB; thumbnail, bấm xem lớn.
+// D65: thanh tiến trình từng file + ghi chú giới hạn dung lượng dưới vùng thả.
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ImagePlusIcon, Loader2Icon, PencilIcon, PlayIcon, XIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { api, errorMessage } from '@/lib/client/api'
+import { api, errorMessage, uploadWithProgress } from '@/lib/client/api'
 import { cn } from '@/lib/utils'
 import { ImageAnnotator } from './image-annotator'
 
@@ -14,6 +15,9 @@ export type UploadedFile = { id: string; url: string; fileName: string; mimeType
 
 export const ACCEPTED_MIME = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'video/mp4'] as const
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+
+/** Byte → MB 1 chữ số thập phân cho dòng tiến trình. */
+const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(1)
 
 export function ImagesInput({
   id,
@@ -39,7 +43,8 @@ export function ImagesInput({
   const t = useTranslations('issues')
   const tAll = useTranslations()
   const tClose = useTranslations('common')
-  const [uploading, setUploading] = useState(0)
+  // Tiến trình từng file đang tải: hiện thanh % + MB để người dùng biết tới đâu (video lớn mất vài chục giây)
+  const [uploading, setUploading] = useState<{ key: string; name: string; loaded: number; total: number }[]>([])
   const [dragOver, setDragOver] = useState(false)
   const [preview, setPreview] = useState<UploadedFile | null>(null)
   const [annotating, setAnnotating] = useState<UploadedFile | null>(null)
@@ -60,22 +65,26 @@ export function ImagesInput({
         else ok.push(f)
       }
       if (!ok.length) return
-      setUploading((n) => n + ok.length)
+      const batch = Date.now()
+      setUploading((list) => [...list, ...ok.map((f, i) => ({ key: `${batch}-${i}`, name: f.name || 'file', loaded: 0, total: f.size }))])
       const added: UploadedFile[] = []
       await Promise.all(
         ok.map(async (f, i) => {
+          const key = `${batch}-${i}`
           const fd = new FormData()
           const name = f.name && f.name !== 'image.png' ? f.name : `paste-${Date.now()}-${i}.${f.type.split('/')[1] ?? 'png'}`
           fd.append('file', f, name)
           fd.append('projectKey', projectKey)
           fd.append('fieldKey', fieldKey)
           try {
-            const r = await api<UploadedFile>('/api/uploads', { formData: fd })
+            const r = await uploadWithProgress<UploadedFile>('/api/uploads', fd, (loaded, total) =>
+              setUploading((list) => list.map((u) => (u.key === key ? { ...u, loaded: Math.min(loaded, f.size), total: f.size || total } : u))),
+            )
             added.push(r)
           } catch (e) {
-            toast.error(errorMessage(e, tAll))
+            toast.error(`${f.name || 'file'}: ${errorMessage(e, tAll)}`)
           } finally {
-            setUploading((n) => n - 1)
+            setUploading((list) => list.filter((u) => u.key !== key))
           }
         }),
       )
@@ -165,8 +174,8 @@ export function ImagesInput({
           disabled && 'cursor-not-allowed opacity-50',
         )}
       >
-        {uploading > 0 ? <Loader2Icon className="size-4 animate-spin" /> : <ImagePlusIcon className="size-4" />}
-        {uploading > 0 ? t('uploading', { count: uploading }) : t('dropHint')}
+        {uploading.length > 0 ? <Loader2Icon className="size-4 animate-spin" /> : <ImagePlusIcon className="size-4" />}
+        {uploading.length > 0 ? t('uploading', { count: uploading.length }) : t('dropHint')}
         <input
           ref={inputRef}
           type="file"
@@ -179,6 +188,34 @@ export function ImagesInput({
           }}
         />
       </div>
+      <p className="text-xs text-muted-foreground">{t('uploadLimit', { mb: MAX_UPLOAD_BYTES / 1024 / 1024 })}</p>
+      {uploading.length > 0 && (
+        <ul className="grid gap-1.5" aria-label={t('uploadProgress')}>
+          {uploading.map((u) => {
+            const pct = u.total ? Math.round((u.loaded / u.total) * 100) : 0
+            return (
+              <li key={u.key} className="grid gap-1 rounded-md border bg-muted/40 px-2.5 py-1.5 text-xs">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="min-w-0 truncate">{u.name}</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                    {pct < 100 ? t('uploadProgressMb', { done: mb(u.loaded), total: mb(u.total), pct }) : t('uploadProcessing')}
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label={u.name}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={pct}
+                  className="h-1.5 overflow-hidden rounded-full bg-muted"
+                >
+                  <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${pct}%` }} />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
       {value.length > 0 && (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2" aria-label={t('attachments')}>
           {value.map((fid) => {

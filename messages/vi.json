@@ -413,7 +413,11 @@
     "draftRestored": "Đã khôi phục bản nháp chưa lưu ({time}).",
     "draftDiscard": "Bỏ nháp",
     "draftDiscardTitle": "Bỏ bản nháp?",
-    "draftDiscardDesc": "Nội dung đang nhập sẽ bị xoá và form trở về trống."
+    "draftDiscardDesc": "Nội dung đang nhập sẽ bị xoá và form trở về trống.",
+    "uploadLimit": "Ảnh png, jpg, gif, webp hoặc video mp4 — tối đa {mb}MB mỗi file. Video dài hơn: dán link vào ô Video (link).",
+    "uploadProgress": "Đang tải lên",
+    "uploadProgressMb": "{done} / {total} MB · {pct}%",
+    "uploadProcessing": "Đang xử lý…"
   },
   "activity": {
     "CREATED": "{actor} đã tạo bug",

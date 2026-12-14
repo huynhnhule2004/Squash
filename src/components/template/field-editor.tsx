@@ -17,6 +17,9 @@ import { fieldDef } from '@/lib/fields/registry'
 import { FIELD_TYPES, PALETTE, type FieldOption, type FieldType } from '@/lib/fields/types'
 import type { BuilderField } from './template-builder'
 
+/** khớp zod `label.max(100)` ở validators/projects */
+const LABEL_MAX = 100
+
 type OptionRow = FieldOption & { rid: string; original?: string }
 
 let ridSeq = 0
@@ -93,6 +96,10 @@ export function FieldEditor({
       setLabelError(tAll('errors.required'))
       return
     }
+    if (label.trim().length > LABEL_MAX) {
+      setLabelError(tAll('errors.maxLength', { max: LABEL_MAX }))
+      return
+    }
     if (hasOptions && cleanOptions.length === 0) {
       setOptionsError(tAll('errors.optionsRequired'))
       return
@@ -143,6 +150,8 @@ export function FieldEditor({
         toast.error(e.message)
       } else if (e instanceof ApiError && e.fields?.options) {
         setOptionsError(e.fields.options)
+      } else if (e instanceof ApiError && e.fields?.label) {
+        setLabelError(e.fields.label)
       } else {
         toast.error(errorMessage(e, tAll))
       }
@@ -168,7 +177,7 @@ export function FieldEditor({
         >
           <div className="grid gap-1.5">
             <Label htmlFor="f-label">{t('label')}</Label>
-            <Input id="f-label" autoFocus value={label} aria-invalid={!!labelError} onChange={(e) => setLabel(e.target.value)} />
+            <Input id="f-label" autoFocus value={label} maxLength={LABEL_MAX} aria-invalid={!!labelError} onChange={(e) => setLabel(e.target.value)} />
             {labelError && <p className="text-sm text-destructive">{labelError}</p>}
           </div>
           <div className="grid gap-1.5">

@@ -184,3 +184,9 @@
 @media (prefers-reduced-motion: reduce) {
   [role="progressbar"] > div { animation-duration: 3s !important; }
 }
+
+/* Form log bug có thanh Lưu dính đáy → dời toast lên trên thanh để không che nút Lưu bug.
+   --save-bar-h do issue-form đo và gán lên <html> khi thanh đang hiện. */
+html[style*="--save-bar-h"] [data-sonner-toaster][data-y-position='bottom'] {
+  bottom: calc(var(--save-bar-h) + 12px) !important;
+}

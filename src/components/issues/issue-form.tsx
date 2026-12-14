@@ -543,8 +543,31 @@ export function IssueForm({
     </div>
   )
 
+  // Toast góc dưới không được che thanh Lưu bug: đo chiều cao thanh, đẩy toast lên (globals.css)
+  const saveBarRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = saveBarRef.current
+    if (!el) return
+    const root = document.documentElement
+    const sync = () => {
+      const r = el.getBoundingClientRect()
+      root.style.setProperty('--save-bar-h', `${Math.max(0, Math.round(window.innerHeight - r.top))}px`)
+    }
+    sync()
+    const ro = new ResizeObserver(sync)
+    ro.observe(el)
+    window.addEventListener('resize', sync)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', sync)
+      root.style.removeProperty('--save-bar-h')
+    }
+  }, [])
+
   const footer = (
     <div
+      ref={saveBarRef}
+      data-sticky-save
       className={cn(
         'flex items-center gap-2 border-t py-3 backdrop-blur',
         // Modal: DialogContent có p-4 → kéo footer ra đúng 1rem mỗi bên, nếu lố sẽ sinh thanh cuộn ngang.

@@ -134,7 +134,7 @@ export function TemplateBuilder({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 grid-cols-1 content-start gap-4">
-          <section className="grid gap-2">
+          <section className="grid min-w-0 grid-cols-1 gap-2">
             <h2 className="text-sm font-medium text-muted-foreground">{t('systemFields')}</h2>
             <ul className="divide-y rounded-lg border bg-card">
               {[t('systemTitle'), t('systemStatus'), t('systemAssignee')].map((label) => (
@@ -149,8 +149,8 @@ export function TemplateBuilder({
             </ul>
           </section>
 
-          <section className="grid gap-2">
-            <div className="flex items-center justify-between">
+          <section className="grid min-w-0 grid-cols-1 gap-2">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-medium text-muted-foreground">{t('customFields')}</h2>
               {!readOnly && (
                 <Button size="sm" onClick={() => setEditing('new')}>
@@ -165,7 +165,7 @@ export function TemplateBuilder({
                 items={active}
                 onReorder={reorder}
                 disabled={readOnly}
-                className="divide-y rounded-lg border bg-card"
+                className="min-w-0 divide-y rounded-lg border bg-card"
                 renderItem={(f, handle) => (
                   <div className="flex items-center gap-2 bg-card px-2 py-2 text-sm">
                     {handle}

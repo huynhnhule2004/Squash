@@ -94,7 +94,7 @@ function SortableRow({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn('relative', isDragging && 'z-10 opacity-80 shadow-lg')}
+      className={cn('relative min-w-0', isDragging && 'z-10 opacity-80 shadow-lg')}
     >
       {children(handle)}
     </li>

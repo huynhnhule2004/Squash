@@ -182,7 +182,7 @@ export function FieldEditor({
           </div>
           <div className="grid gap-1.5">
             <Label>{t('keyLabel')}</Label>
-            <code className="rounded bg-muted px-2 py-1 text-xs">{field?.key ?? labelToKey(label || 'field')}</code>
+            <code className="rounded bg-muted px-2 py-1 text-xs break-all">{field?.key ?? labelToKey(label || 'field')}</code>
             <p className="text-xs text-muted-foreground">{t('keyHint')}</p>
           </div>
           <div className="grid gap-1.5">
